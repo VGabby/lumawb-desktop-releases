@@ -2,6 +2,12 @@
 
 This repository contains public build instructions and published installers only. Lumawb application source remains in the private `VGabby/lumawb-inference` repository. It publishes no source archives or compiler logs.
 
+## Current release: 0.2.3
+
+[Download Lumawb Desktop 0.2.3](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.2.3), or open **Updates** in the app. Windows x64 and Apple Silicon Mac packages, signed updater files, `latest.json` and SHA-256 checksums are published together.
+
+Activity now logs each image request on receipt and links it to its result with a request number. Cancelled handlers produce a warning with the last processing stage and elapsed time, including cancellation during renderer readiness. Errors include their stage; completed compute, inference, render and total timings remain available. This fixes missing log entries; the cause of a first request failing after idle remains unconfirmed.
+
 ## Release build
 
 **Build release installers and signed updates** (`.github/workflows/release.yml`) runs manually on the standard `windows-2022` and `macos-14` (Apple Silicon) GitHub-hosted runners. Standard runners for public repositories do not charge runner minutes. No larger runner, paid signing service, or paid hosting is configured. [GitHub billing documentation](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
