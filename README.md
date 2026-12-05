@@ -2,9 +2,9 @@
 
 This repository contains public build instructions and published installers only. Lumawb application source remains in the private `VGabby/lumawb-inference` repository. It publishes no source archives or compiler logs.
 
-## Lumawb Desktop 0.3.0 Beta 2
+## Lumawb Desktop 0.3.0 Beta 3
 
-[Download Beta 2 for Windows x64 or Apple Silicon](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.2), [download the matching walkthrough](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.2/Lumawb-Desktop-0.3.0-beta.2-guide.mp4), or [read the transcript](docs/0.3.0-beta.2/transcript.md). Install manually and confirm `0.3.0-beta.2` in the app before testing.
+[Download Beta 3 for Windows x64 or Apple Silicon](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.3), [download the setup walkthrough](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.3/Lumawb-Desktop-0.3.0-beta.3-guide.mp4), or [open the printable setup guide](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.3/Lumawb-Desktop-0.3.0-beta.3-setup.pdf). An [English transcript](docs/0.3.0-beta.3/lumawb-beta3-transcript.md) is also available. Install manually and confirm `0.3.0-beta.3` in the app before testing.
 
 ## Current release: 0.2.3
 
