@@ -1,10 +1,10 @@
-# Lumawb Desktop 0.3.0 Beta 1
+# Lumawb Desktop 0.3.0 Beta 2
 
 English narration transcript
 
 ## 00:00 · Get the beta
 
-Lumawb Desktop 0.3.0 Beta 1 brings multiple Photoshop machines into one render pool.
+Lumawb Desktop 0.3.0 Beta 2 brings multiple Photoshop machines into one render pool.
 
 On the GitHub prerelease page, download the Windows x64 installer, or the Apple Silicon app. This is a manual beta install.
 
