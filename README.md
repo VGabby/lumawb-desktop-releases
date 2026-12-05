@@ -4,7 +4,7 @@ This repository contains public build instructions and published installers only
 
 ## Lumawb Desktop 0.3.x preview
 
-[Watch the Photoshop render pool walkthrough](https://vgabby.github.io/lumawb-desktop-releases/0.3.0-beta.1/) or [download Beta 1](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.1). The walkthrough shows the latest theme on the development branch. The available Beta 1 installers use the earlier theme.
+[Download the walkthrough video](https://raw.githubusercontent.com/VGabby/lumawb-desktop-releases/0.3.x/docs/0.3.0-beta.1/lumawb-beta-guide.mp4), [read the transcript](docs/0.3.0-beta.1/transcript.md), or [download Beta 1](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.1). The walkthrough shows the latest theme on the development branch. The available Beta 1 installers use the earlier theme.
 
 ## Current release: 0.2.3
 
