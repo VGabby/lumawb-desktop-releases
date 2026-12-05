@@ -2,6 +2,10 @@
 
 This repository contains public build instructions and published installers only. Lumawb application source remains in the private `VGabby/lumawb-inference` repository. It publishes no source archives or compiler logs.
 
+## Lumawb Desktop 0.3.x preview
+
+[Watch the Photoshop render pool walkthrough](https://vgabby.github.io/lumawb-desktop-releases/0.3.0-beta.1/) or [download Beta 1](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.1). The walkthrough shows the latest theme on the development branch. The available Beta 1 installers use the earlier theme.
+
 ## Current release: 0.2.3
 
 [Download Lumawb Desktop 0.2.3](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.2.3), or open **Updates** in the app. Windows x64 and Apple Silicon Mac packages, signed updater files, `latest.json` and SHA-256 checksums are published together.

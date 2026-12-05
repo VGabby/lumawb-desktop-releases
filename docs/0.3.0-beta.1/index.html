@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumawb Desktop 0.3.0 Beta 1 · Video guide</title>
+<style>
+  :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #191b21; color: #f0f1f4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1152px; padding: 48px 24px 64px; margin: auto; }
+  h1 { font-size: clamp(2.25rem, 7vw, 4rem); letter-spacing: -.055em; line-height: 1; margin: 14px 0; }
+  p { color: #b4bbc9; line-height: 1.55; }
+  a { color: #a9b6fc; text-underline-offset: .22em; }
+  .version { color: #a9b6fc; margin: 0; font-weight: 650; }
+  .intro { margin: 0 0 25px; }
+  .player { padding: 6px; border: 1px solid #383e49; background: #20232a; border-radius: 17px; overflow: hidden; }
+  video { display: block; width: 100%; aspect-ratio: 16/9; background: #121419; border-radius: 11px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 34%); gap: 24px; margin-top: 24px; }
+  section { background: #20232a; border: 1px solid #383e49; padding: 22px; border-radius: 14px; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  ol { padding: 0; margin: 0; list-style: none; display: grid; gap: 4px; }
+  button { border: 0; border-radius: 6px; color: #f0f1f4; background: transparent; display: flex; align-items: baseline; text-align: left; width: 100%; padding: 9px 7px; font: inherit; cursor: pointer; }
+  button:hover, button:focus-visible { background: #2c3554; }
+  time { flex: 0 0 3.5rem; color: #a9b6fc; font-variant-numeric: tabular-nums; }
+  .downloads { display: flex; flex-direction: column; gap: 12px; }
+  .downloads p { margin: 0; font-size: .9rem; }
+  .resources { display: flex; flex-wrap: wrap; gap: 12px 22px; padding-top: 20px; }
+  @media (max-width: 640px) { main { padding-top: 32px; } .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="version">Lumawb Desktop 0.3.0 Beta 1</p>
+    <h1>Set up the Photoshop render pool</h1>
+    <p class="intro">Connect two workers, send overlapping requests, and compare the results in Activity. This walkthrough uses simulated worker data.</p>
+  </header>
+  <p>The walkthrough shows the latest theme on the development branch. The available Beta 1 installers use the earlier theme.</p>
+  <div class="player">
+    <video id="guide" controls playsinline preload="metadata" poster="poster.png" aria-label="Lumawb beta video guide">
+      <source src="lumawb-beta-guide.mp4" type="video/mp4">
+      <a href="lumawb-beta-guide.mp4">Download the walkthrough</a>
+    </video>
+  </div>
+  <div class="layout">
+    <section aria-labelledby="chapters">
+      <h2 id="chapters">Chapters</h2>
+      <ol>
+        <li><button type="button" data-start="0"><time datetime="PT0S">0:00</time>Get the beta</button></li>
+        <li><button type="button" data-start="17"><time datetime="PT17S">0:17</time>Configure a route</button></li>
+        <li><button type="button" data-start="41"><time datetime="PT41S">0:41</time>Connect your workers</button></li>
+        <li><button type="button" data-start="68"><time datetime="PT1M8S">1:08</time>Send overlapping requests</button></li>
+        <li><button type="button" data-start="85"><time datetime="PT1M25S">1:25</time>Review a completed render</button></li>
+        <li><button type="button" data-start="109"><time datetime="PT1M49S">1:49</time>Run your first pilot</button></li>
+      </ol>
+    </section>
+    <section aria-labelledby="download">
+      <h2 id="download">Download Beta 1</h2>
+      <div class="downloads">
+        <a href="https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.1/Lumawb-Desktop-0.3.0-beta.1-win32-x64-setup.exe">Windows x64 installer</a>
+        <a href="https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.1/Lumawb-Desktop-0.3.0-beta.1-darwin-arm64.app.zip">Apple Silicon app</a>
+        <a href="https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.1">Prerelease notes</a>
+        <p>The Windows installer is unsigned. The Apple Silicon app has no notarization ticket.</p>
+      </div>
+    </section>
+  </div>
+  <div class="resources">
+    <a href="lumawb-beta-guide.mp4">Download MP4</a>
+    <a href="transcript.md">English transcript</a>
+    <a href="lumawb-beta-guide.en.vtt">English captions</a>
+  </div>
+</main>
+<script>
+  const video = document.getElementById('guide');
+  for (const chapter of document.querySelectorAll('[data-start]')) {
+    chapter.addEventListener('click', () => {
+      video.currentTime = Number(chapter.dataset.start);
+      video.play().catch(() => video.focus());
+    });
+  }
+</script>
+</body>
+</html>
