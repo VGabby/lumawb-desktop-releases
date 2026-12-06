@@ -30,7 +30,7 @@ jobs:
           - os: windows-2022
             platform: win32-x64
             target: x86_64-pc-windows-msvc
-          - os: macos-14
+          - os: macos-15
             platform: darwin-arm64
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
