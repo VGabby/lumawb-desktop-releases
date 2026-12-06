@@ -13,6 +13,7 @@ const root = process.cwd();
 const desktop = join(root, 'private-source', 'desktop');
 const output = join(root, 'installer-artifacts');
 const diagnosticsKey = join(root, 'diagnostics-public.pem');
+const beta = process.env.LUMAWB_BETA_BUILD === 'true';
 const windows = process.platform === 'win32';
 const target = windows ? 'x86_64-pc-windows-msvc' : 'aarch64-apple-darwin';
 const platformName = windows ? 'win32-x64' : 'darwin-arm64';
@@ -85,7 +86,7 @@ async function writeEncryptedDiagnostics(failedPhase) {
 
 try {
   if (!['win32', 'darwin'].includes(process.platform) || (!windows && process.arch !== 'arm64')) throw new Error('Windows x64 or Apple Silicon runner required');
-  if (!signing.TAURI_SIGNING_PRIVATE_KEY || !signing.TAURI_SIGNING_PRIVATE_KEY_PASSWORD) throw new Error('update signing key missing');
+  if (!beta && (!signing.TAURI_SIGNING_PRIVATE_KEY || !signing.TAURI_SIGNING_PRIVATE_KEY_PASSWORD)) throw new Error('update signing key missing');
   if (!/^[a-f0-9]{40}$/i.test(process.env.LUMAWB_SOURCE_COMMIT || '')) throw new Error('invalid source revision');
   phase = 'Verify checked out revision';
   const revision = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: desktop, encoding: 'utf8', windowsHide: true });
@@ -117,13 +118,17 @@ try {
   } else {
     console.log('Skipped: tests (run the workflow with run_tests for parity and HTTP integration).');
   }
-  run('Build installer and signed update', process.execPath, ['scripts/build-release.mjs', '--target', target], { env: { ...process.env, ...signing } });
+  run(beta ? 'Build Beta installer' : 'Build installer and signed update', process.execPath, ['scripts/build-release.mjs', '--target', target], { env: beta ? process.env : { ...process.env, ...signing } });
 
   phase = 'Validate installer artifacts';
   const source = join(desktop, 'release-artifacts', platformName);
-  const allowed = windows
-    ? ['Lumawb-Desktop-win32-x64-setup.exe', 'Lumawb-Desktop-win32-x64-setup.exe.sig']
-    : ['Lumawb-Desktop-darwin-arm64.app.zip', 'Lumawb-Desktop-darwin-arm64.app.tar.gz', 'Lumawb-Desktop-darwin-arm64.app.tar.gz.sig'];
+  const installer = windows ? 'Lumawb-Desktop-win32-x64-setup.exe' : 'Lumawb-Desktop-darwin-arm64.app.zip';
+  const allowed = [installer];
+  if (!beta) {
+    const update = windows ? installer : 'Lumawb-Desktop-darwin-arm64.app.tar.gz';
+    if (update !== installer) allowed.push(update);
+    allowed.push(update + '.sig');
+  }
   const checksums = await readFile(join(source, 'SHA256SUMS.txt'), 'utf8');
   const expected = new Map();
   for (const line of checksums.trim().split(/\r?\n/)) {
@@ -131,7 +136,7 @@ try {
     if (!match || !allowed.includes(match[2])) throw new Error('invalid checksum manifest');
     expected.set(match[2], match[1].toLowerCase());
   }
-  if (allowed.some(name => !expected.has(name))) throw new Error('missing installer or signed update file');
+  if (allowed.some(name => !expected.has(name))) throw new Error('missing required release file');
   await mkdir(output, { recursive: true });
   for (const name of allowed) {
     const path = join(source, name);

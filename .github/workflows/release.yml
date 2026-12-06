@@ -1,10 +1,10 @@
-name: Build release installers and signed updates
+name: Build Beta installers
 
 on:
   workflow_dispatch:
     inputs:
       source_commit:
-        description: 'Exact reviewed 40-character commit from the private release branch'
+        description: 'Exact reviewed 40-character commit from the private Beta branch'
         required: true
         type: string
       run_tests:
@@ -22,8 +22,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
-    environment: windows-release
+    if: github.ref == 'refs/heads/0.3.x'
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +38,7 @@ jobs:
     env:
       LUMAWB_SOURCE_COMMIT: ${{ inputs.source_commit }}
       LUMAWB_RUN_TESTS: ${{ inputs.run_tests }}
+      LUMAWB_BETA_BUILD: "true"
     steps:
       - name: Check out public build instructions
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -51,7 +51,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: VGabby/lumawb-inference
-          ref: release/lumawb-desktop
+          ref: work/original-render-worker-v1
           path: private-source
           ssh-key: ${{ secrets.LUMAWB_SOURCE_DEPLOY_KEY }}
           persist-credentials: false
@@ -73,22 +73,16 @@ jobs:
           workspaces: private-source/desktop/src-tauri -> ../../../../../_temp/lt
           shared-key: ${{ matrix.platform }}
           cache-on-failure: false
-      - name: Validate, test, build and sign updates without exposing compiler output (Windows)
+      - name: Validate, test, build without exposing compiler output (Windows)
         if: runner.os == 'Windows'
         # PowerShell keeps Windows tar.exe ahead of Git's tar, which reads C: as a host.
         shell: pwsh
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: node scripts/build-release.mjs
-      - name: Validate, test, build and sign updates without exposing compiler output (macOS)
+      - name: Validate, test, build without exposing compiler output (macOS)
         if: runner.os == 'macOS'
         shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: node scripts/build-release.mjs
-      - name: Upload installers, update files and checksums, or encrypted failure diagnostics
+      - name: Upload installers and checksums, or encrypted failure diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -99,5 +93,4 @@ jobs:
 
 # This public repository contains only build orchestration. There are no push/PR
 # triggers, secrets in files, source or plaintext log uploads, or publication.
-# The update signing key is passed only to the installer build step; the build
-# script removes it from the environment of every other command.
+# Beta installers are installed manually and do not use the stable updater keys.
