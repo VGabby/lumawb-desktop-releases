@@ -10,7 +10,7 @@ Lumawb runs a local photo-processing API. The optional Lumawb Render Worker pane
 | [Desktop for Apple Silicon](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.4/Lumawb-Desktop-0.3.0-beta.4-darwin-arm64.app.zip) | macOS 14 or later |
 | [Photoshop panel](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.4/Lumawb-Render-Worker-0.1.4.ccx) · [UXP source](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.4/Lumawb-Render-Worker-0.1.4-source.zip) | Photoshop 26.2 or later |
 
-Install Beta 4 manually. See the [written setup guide](docs/0.3.0-beta.4/setup.md) for installation, pairing, and a test request. [Release notes and SHA-256 checksums](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.4)
+Install Beta 4 manually. See the [illustrated setup guide](docs/0.3.0-beta.4/setup.md) for installation, pairing, and a test request. [Release notes and SHA-256 checksums](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.4)
 
 The beta uses `POST /process` for image rendering, `POST /predict` for Camera Raw settings, and `GET /status` for health. Photoshop workers connect locally by default. For another machine, use a trusted HTTPS broker address or explicitly enable direct HTTP.
 
