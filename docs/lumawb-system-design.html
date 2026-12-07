@@ -96,21 +96,35 @@ figcaption strong { color: var(--ink); }
 /* Quiet interiors keep the technical diagrams legible inside the heavier frames. */
 .diagram { background: var(--diagram-stage); color: var(--diagram-ink); border: 2px solid var(--edge); border-radius: 11px; box-shadow: var(--offset-small); padding: 1rem; line-height: 1.5; }
 .diagram code { color: var(--diagram-ink); background: var(--diagram-node); }
-.arch { display: grid; gap: .58rem; }
-.arch .node { min-width: 0; padding: .7rem .82rem; border: 1.5px solid var(--edge); border-radius: 7px; background: var(--diagram-node); }
-.diagram .node strong { display: block; color: var(--diagram-ink); }
-.diagram .node span { display: block; font-size: .85rem; color: var(--diagram-muted); }
-.arch .coordinator { background: var(--sky); }
-.arch .coordinator .node, .route-map { background: var(--panel); }
-.arch .workers .node { background: var(--mint); }
-.arch > .node:first-child, .arch > .link { text-align: center; }
-.arch .link, .arch .arrow { color: var(--diagram-accent); }
-.arch .link { font-size: .84rem; font-weight: 650; }
-.arch .arrow { font-size: 1.1rem; vertical-align: -.04em; padding-right: .3rem; }
-.components, .workers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; margin-top: .58rem; }
-.workers { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
-.diagram .node .tag { color: var(--diagram-accent); font-size: .78rem; font-weight: 700; margin-bottom: .18rem; }
-.legacy { color: var(--diagram-muted); border-top: 1px dashed var(--diagram-line); padding-top: .62rem; font-size: .85rem; }
+.network-stage { container: worker-network / inline-size; }
+.network { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7.25rem, .85fr) minmax(0, 1.35fr) 3.25rem minmax(0, 1.05fr); align-items: center; }
+.network-node { padding: .65rem .45rem; border: 1.5px solid var(--edge); border-radius: 7px; background: var(--diagram-node); text-align: center; }
+.network-node strong, .network-node span { display: block; }
+.network-node strong { font-size: .93rem; }
+.network-node span { font-size: .78rem; color: var(--diagram-muted); }
+.network-api { background: var(--sky); }
+.network-queue { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid var(--diagram-line); }
+.network-client-link { display: grid; justify-items: center; gap: .12rem; font-size: .74rem; font-weight: 650; color: var(--diagram-accent); }
+.network-client-link code { font-size: .72rem; white-space: nowrap; }
+.network-client-link svg { display: block; width: 100%; height: 24px; }
+.network-lines { fill: none; stroke: var(--diagram-accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.network-client-mobile, .network-fan-mobile { display: none; }
+.network-fan { position: relative; align-self: stretch; }
+.network-fan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.network-workers { display: grid; grid-template-rows: repeat(3, 1fr); align-items: center; max-width: none; margin: 0; padding: 0; list-style: none; }
+.network-workers li { padding-block: .26rem; }
+.network-workers .network-node { background: var(--mint); }
+@container worker-network (max-width: 645px) {
+  .network { grid-template-columns: minmax(0, 1fr); }
+  .network-node { padding: .55rem .28rem; }
+  .network-client-link { display: none; }
+  .network-client-mobile { display: flex; justify-content: center; flex-wrap: wrap; gap: .1rem 1rem; padding-block: .35rem; font-size: .76rem; font-weight: 650; color: var(--diagram-accent); }
+  .network-fan { display: none; }
+  .network-fan-mobile { display: block; width: 100%; height: 32px; }
+  .network-workers { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; align-items: stretch; gap: .35rem; }
+  .network-workers li { display: grid; padding: 0; }
+  .network-workers .network-node strong, .network-workers .network-node span { font-size: .74rem; }
+}
 .seq { list-style: none; max-width: none; margin: 0; padding: 0; }
 .seq li { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 2.6fr); gap: .8rem; padding: .65rem .64rem; border-bottom: 1px solid var(--diagram-line); font-size: .875rem; }
 .seq li:last-child { border-bottom: 0; }
@@ -125,7 +139,7 @@ figcaption strong { color: var(--ink); }
 .wire-examples h3 { font-size: 1rem; }
 .wire-examples pre { margin: .5rem 0 0; padding: .72rem .8rem; border: 1.5px solid var(--edge); border-radius: 7px; background: var(--panel); color: var(--ink); font: .79rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .wire-examples code { font: inherit; background: none; color: inherit; padding: 0; }
-.route-map { display: grid; gap: .45rem; margin: .65rem 0 0; padding: .6rem .72rem; max-width: none; border: 1px solid var(--diagram-line); border-radius: 7px; font-size: .84rem; }
+.route-map { display: grid; gap: .45rem; margin: .65rem 0 0; padding: .6rem .72rem; max-width: none; border: 1px solid var(--diagram-line); border-radius: 7px; background: var(--panel); font-size: .84rem; }
 .route-map div { display: grid; grid-template-columns: minmax(7.1rem, max-content) minmax(0, 1fr); gap: .55rem; }
 .route-map dt { font-weight: 700; color: var(--diagram-accent); }
 .route-map dd { margin: 0; color: var(--diagram-ink); }
@@ -152,7 +166,6 @@ footer { padding-block: 0 1.45rem; color: var(--muted); font-size: .84rem; }
   .example { padding-inline: .55rem; }
   .wire-examples { grid-template-columns: minmax(0, 1fr); }
   .route-map div { grid-template-columns: minmax(0, 1fr); gap: .12rem; }
-  .components, .workers { grid-template-columns: minmax(0, 1fr); }
   .seq li { grid-template-columns: 1fr; gap: .15rem; padding-inline: .18rem; }
   .diagram { padding: .75rem; }
 }
@@ -244,7 +257,6 @@ footer { padding-block: 0 1.45rem; color: var(--muted); font-size: .84rem; }
   figure { margin-block: .75rem; }
   .diagram { padding: .65rem; }
   .seq li { padding: .37rem .52rem; }
-  .arch .node { padding: .5rem .65rem; }
   h2, h3, h4 { break-after: avoid; }
   tr, figcaption, figure, .invariant { break-inside: avoid; }
   thead { display: table-header-group; }
@@ -258,7 +270,7 @@ footer { padding-block: 0 1.45rem; color: var(--muted); font-size: .84rem; }
 <body>
 <header role="banner">
   <div class="hero">
-    <p class="edition">Lumawb Desktop · Design v1.6 · Beta 4 · 7 December 2026</p>
+    <p class="edition">Lumawb Desktop · Design v1.7 · Beta 4 · 7 December 2026</p>
     <h1>One broker, many Photoshop workers</h1>
     <p class="hero-summary">Lumawb Desktop accepts photos, predicts Camera Raw settings, and dispatches rendering to Photoshop panels connected from multiple machines. One Lumawb coordinator owns the queue and Activity. Each Photoshop instance produces its own JPEGs.</p>
   </div>
@@ -521,32 +533,48 @@ X-Lumawb-Request-Id: 104
   <section class="major" id="design">
     <h2><span class="section-number">5.</span> <span>High-level design</span></h2>
     <figure class="diagrams-print" aria-labelledby="architecture-caption">
-      <div class="diagram arch">
-        <div class="node"><strong>Image request clients</strong><span>Send photos and receive JPEGs or errors.</span></div>
-        <div class="link"><span class="arrow" aria-hidden="true">↕</span> Client API · HTTP on loopback by default · optional LAN access with a client bearer token</div>
-        <div class="node coordinator">
-          <strong>Coordinator machine · Lumawb Desktop</strong>
-          <span>The Lumawb window shows API state, worker availability, and Activity.</span>
-          <div class="components">
-            <div class="node"><strong>Axum API</strong><span>Authentication, limits, request IDs</span></div>
-            <div class="node"><strong>ONNX inference</strong><span>Camera Raw settings and JPEG with XMP</span></div>
-            <div class="node"><strong>Rust broker</strong><span>Admission, in-memory queue and JPEGs, durable worker recovery</span></div>
+      <div class="diagram network-stage">
+        <div class="network">
+          <div class="network-node"><strong>Users &amp; client apps</strong></div>
+          <div class="network-client-link" aria-hidden="true">
+            <code>POST /process</code>
+            <svg viewBox="0 0 120 24" preserveAspectRatio="none">
+              <path class="network-lines" d="M2 6H117m-5 -4 5 4-5 4M118 18H3m5 -4-5 4 5 4"/>
+            </svg>
+            <span>JPEG or error</span>
           </div>
-          <dl class="route-map" aria-label="Paths through the coordinator">
-            <div><dt><code>POST /process</code></dt><dd>One render endpoint. In pool mode, the API admits work, runs ONNX inference, and queues the prepared image for one worker. The validated JPEG returns through the API.</dd></div>
-            <div><dt><code>POST /predict</code></dt><dd>API → ONNX inference → settings JSON → caller. This route bypasses the broker.</dd></div>
-            <div><dt><code>GET /status</code></dt><dd>API → in-process service and broker snapshot → status JSON → caller. Reading status requires no inference or panel round trip.</dd></div>
-          </dl>
+          <div class="network-client-mobile" aria-hidden="true"><span>↓ <code>POST /process</code></span><span>↑ JPEG or error</span></div>
+          <div class="network-node network-api">
+            <strong>Lumawb API machine</strong>
+            <span>ONNX inference</span>
+            <span>Photoshop render broker</span>
+            <span class="network-queue">One bounded job queue</span>
+          </div>
+          <div class="network-fan" aria-hidden="true">
+            <svg viewBox="0 0 60 180" preserveAspectRatio="none">
+              <path class="network-lines" d="M2 90H58M7 85l-5 5 5 5M27 90V30H58M27 90v60H58M53 25l5 5-5 5M53 85l5 5-5 5M53 145l5 5-5 5"/>
+            </svg>
+          </div>
+          <svg class="network-fan-mobile" viewBox="0 0 300 32" preserveAspectRatio="none" aria-hidden="true">
+            <path class="network-lines" d="M150 2v28M147 6l3-4 3 4M150 15H50v15m-3-4 3 4 3-4M150 15h100v15m-3-4 3 4 3-4M147 26l3 4 3-4"/>
+          </svg>
+          <ul class="network-workers" role="list" aria-label="Example Photoshop worker machines">
+            <li><div class="network-node"><strong>Machine A</strong><span>Photoshop worker</span></div></li>
+            <li><div class="network-node"><strong>Machine B</strong><span>Photoshop worker</span></div></li>
+            <li><div class="network-node"><strong>Machine C</strong><span>Photoshop worker</span></div></li>
+          </ul>
         </div>
-        <div class="link"><span class="arrow" aria-hidden="true">↕</span> Worker protocol v1 · local HTTP/WS, trusted HTTPS/WSS proxy, or opt-in HTTP/WS on a separate worker-only port</div>
-        <div class="workers">
-          <div class="node"><span class="tag">Machine A</span><strong>Photoshop + Camera Raw</strong><span>Paired UXP panel · one render slot</span></div>
-          <div class="node"><span class="tag">Machine B, C, …</span><strong>Photoshop + Camera Raw</strong><span>One independently enrolled worker per machine</span></div>
-        </div>
-        <div class="legacy"><strong>Existing renderer option.</strong> The same <code>/process</code> endpoint can use the existing remote renderer over HTTP or HTTPS. That renderer manages its own clients. With no renderer configured, the selected fallback applies.</div>
       </div>
-      <figcaption id="architecture-caption"><strong>Figure 2.</strong> Deployment and network boundaries. Workers initiate their own connections. They can share a network with API clients through separately authorized interfaces.</figcaption>
+      <figcaption id="architecture-caption"><strong>Figure 2.</strong> Machine network in Photoshop pool mode. Users submit photos to the Lumawb API and receive the JPEG or error from it. Each Photoshop panel connects independently to the broker. The broker assigns each job to one worker, and multiple machines can render in parallel with one active job per enrolled worker.</figcaption>
     </figure>
+    <p>The client API listens on loopback by default and can be enabled for LAN access with a client bearer token. Worker v1 uses local HTTP/WS, a trusted HTTPS/WSS proxy, or opt-in HTTP/WS on a separate worker-only port.</p>
+    <h3>Request paths on the API machine</h3>
+    <dl class="route-map" aria-label="Paths through the coordinator">
+      <div><dt><code>POST /process</code></dt><dd>In pool mode, the API admits work, runs ONNX inference, and queues the prepared image for one worker. The validated JPEG returns through the API.</dd></div>
+      <div><dt><code>POST /predict</code></dt><dd>API → ONNX inference → settings JSON → caller. This route bypasses the broker.</dd></div>
+      <div><dt><code>GET /status</code></dt><dd>API → in-process service and broker snapshot → status JSON → caller. Reading status requires no inference or panel round trip.</dd></div>
+    </dl>
+    <p class="meta-note"><strong>Existing renderer option.</strong> The same <code>/process</code> endpoint can use the existing remote renderer over HTTP or HTTPS. That renderer manages its own clients. With no renderer configured, the selected fallback applies.</p>
     <h3>Key technologies and why</h3>
     <table class="fit-two">
       <thead><tr><th scope="col">Building block</th><th scope="col">Choice and tradeoff</th></tr></thead>
@@ -644,6 +672,7 @@ X-Lumawb-Request-Id: 104
       <li>Adobe guidance for <a href="https://developer.adobe.com/uxp/guides/how-to/recipes/network/">UXP networking</a>, <a href="https://developer.adobe.com/uxp/guides/how-to/distribution/install/">plugin installation</a>, and <a href="https://helpx.adobe.com/camera-raw/desktop/get-started/overview-and-setup/navigate-open-save-images-camera.html">Camera Raw JPEG handling</a>.</li>
     </ul>
     <!-- Add each future revision here and update the edition in the header. -->
+    <p class="smallprint"><strong>v1.7 · 7 December 2026.</strong> Figure 2 shows the machine network from users through one Lumawb API machine to multiple independently connected Photoshop workers.</p>
     <p class="smallprint"><strong>v1.6 · 7 December 2026.</strong> Aligned both designs with Beta 4. Updated the render API, v1 worker sequence, network boundaries, deadlines, and verification status.</p>
     <p class="smallprint"><strong>v1.5 · 5 December 2026.</strong> Pinned the renderer to <code>9dbc017</code>, added the panel connection sequence, and revised readiness, assignment, and recovery for the unchanged panel.</p>
     <p class="smallprint"><strong>v1.4 · 3 December 2026.</strong> Restyled the document in Cozy Neubrutalism with pastel sections and outlined diagrams.</p>
