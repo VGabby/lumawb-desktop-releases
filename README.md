@@ -14,4 +14,4 @@ Install Beta 4 manually. See the [written setup guide](docs/0.3.0-beta.4/setup.m
 
 The beta uses `POST /process` for image rendering, `POST /predict` for Camera Raw settings, and `GET /status` for health. Photoshop workers connect locally by default. For another machine, use a trusted HTTPS broker address or explicitly enable direct HTTP.
 
-[Stable Desktop downloads](https://github.com/VGabby/lumawb-desktop-releases/releases/latest)
+[System design](docs/lumawb-system-design.html) · [Stable Desktop downloads](https://github.com/VGabby/lumawb-desktop-releases/releases/latest)

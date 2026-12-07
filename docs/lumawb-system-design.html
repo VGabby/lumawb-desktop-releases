@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="System design for Lumawb Desktop and a shared pool of Photoshop rendering workers.">
+<title>Lumawb · System design for a Photoshop render pool</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f8f1e4;
+  --panel: #fffcf5;
+  --inset: #efe4d3;
+  --ink: #302828;
+  --muted: #665a54;
+  --line: #d8c9b9;
+  --edge: #302828;
+  --offset: 5px 5px 0 var(--edge);
+  --offset-small: 3px 3px 0 var(--edge);
+  --link: #4f388b;
+  --link-hover: #392b88;
+  --peach: #ffcbb1;
+  --peach-wash: #ffe7d8;
+  --peach-ink: #873d25;
+  --lavender: #e5d6f8;
+  --mint: #d1eacb;
+  --butter: #f7e3a2;
+  --sky: #d9e9f8;
+  --rose: #f6d9e7;
+  --diagram-stage: #fffcf5;
+  --diagram-node: #f6eddf;
+  --diagram-emphasis: #e5d6f8;
+  --diagram-line: #84746a;
+  --diagram-ink: #302828;
+  --diagram-muted: #665a54;
+  --diagram-accent: #4f388b;
+  --diagram-warning: #873d25;
+  --measure: 72ch;
+  --mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --body-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --heading-font: ui-rounded, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; font: 1.0625rem/1.75 var(--body-font); color: var(--ink); }
+::selection { color: var(--ink); background: #d3c3f2; }
+a { color: var(--link); text-underline-offset: .2em; }
+a:hover { color: var(--link-hover); }
+a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 3px; }
+p, ul, ol, dl { margin: .65rem 0 1rem; max-width: var(--measure); }
+h1, h2, h3, h4 { font-family: var(--heading-font); line-height: 1.25; margin: 0; text-wrap: balance; }
+h1, h2, h3 { font-weight: 760; }
+h1 { max-width: 20ch; font-size: clamp(2.35rem, 5.3vw, 4rem); letter-spacing: -.035em; line-height: 1.09; }
+h2 { font-size: clamp(1.7rem, 3.5vw, 2.2rem); letter-spacing: -.027em; }
+h3 { font-size: 1.24rem; letter-spacing: -.015em; }
+h4 { font-size: 1.04rem; }
+code { font: .85em/1.5 var(--mono); color: var(--ink); background: var(--inset); padding: .11em .32em; border-radius: 5px; overflow-wrap: anywhere; }
+header[role="banner"], main, footer { max-width: 1180px; margin-inline: auto; padding-inline: clamp(1.1rem, 5vw, 3.6rem); }
+header[role="banner"] { padding-top: clamp(1.3rem, 4vw, 3.35rem); padding-bottom: clamp(1.7rem, 4.5vw, 3rem); }
+.hero { padding: clamp(1.12rem, 4.5vw, 3.35rem); background: var(--lavender); border: 2px solid var(--edge); border-radius: 15px; box-shadow: var(--offset); }
+.edition { display: inline-block; color: var(--ink); background: var(--butter); border: 1.5px solid var(--edge); border-radius: 6px; margin: 0 0 1.05rem; padding: .22rem .53rem; font-size: .82rem; font-weight: 700; }
+.hero-summary { margin: 1rem 0 0; color: var(--ink); max-width: 64ch; font-size: 1.08rem; text-wrap: pretty; }
+main { display: grid; grid-template-columns: minmax(8rem, .85fr) minmax(0, 3.8fr); gap: clamp(1.3rem, 4vw, 3rem); padding-bottom: 2.4rem; }
+.document { min-width: 0; }
+.toc { position: sticky; top: 1.25rem; align-self: start; display: grid; gap: .14rem; padding: .72rem; border: 2px solid var(--edge); border-radius: 10px; background: var(--panel); box-shadow: var(--offset-small); font-size: .88rem; }
+.toc-title { margin: -.72rem -.72rem .25rem; padding: .53rem .72rem; border-bottom: 2px solid var(--edge); border-radius: 6px 6px 0 0; color: var(--ink); background: var(--mint); font-size: .85rem; }
+.toc a { color: var(--link); font-weight: 620; text-decoration: none; min-height: 34px; padding: .31rem .25rem; border-radius: 4px; }
+.toc a:hover { color: var(--link-hover); background: var(--lavender); text-decoration: underline; }
+.major { --tab-color: var(--peach); padding: 1.9rem 0 2.1rem; border-top: 1.5px solid var(--edge); scroll-margin-top: 1rem; }
+#entities, #delivery { --tab-color: var(--mint); }
+#interfaces { --tab-color: var(--butter); }
+#flow { --tab-color: var(--lavender); }
+#panel-connection { --tab-color: var(--lavender); }
+#design { --tab-color: var(--sky); }
+#details { --tab-color: var(--rose); }
+.major:first-child { padding-top: .67rem; }
+.major > h2 { display: flex; align-items: baseline; gap: .65rem; margin-bottom: .85rem; }
+.section-number { flex: 0 0 auto; display: inline-grid; width: 2.4rem; height: 2.4rem; place-items: center; border: 1.5px solid var(--edge); border-radius: 8px; background: var(--tab-color); box-shadow: 2px 2px 0 var(--edge); color: var(--ink); font: 800 1.12rem/1 var(--heading-font); }
+.major > h3 { margin: 1.6rem 0 .35rem; }
+.invariant { max-width: none; margin: 1.3rem 0; padding: .95rem 1.1rem; background: var(--peach-wash); border: 2px solid var(--edge); border-radius: 10px; box-shadow: var(--offset-small); }
+.invariant strong { color: var(--peach-ink); }
+table { width: 100%; border-spacing: 0; margin: .85rem 0 1rem; border: 1.5px solid var(--edge); border-radius: 9px; background: var(--panel); font-size: .91rem; line-height: 1.58; }
+th, td { padding: .68rem .75rem; vertical-align: top; border-bottom: 1px solid var(--line); text-align: left; }
+th + th, th + td, td + td { border-inline-start: 1px solid var(--line); }
+thead th { background: var(--tab-color); color: var(--ink); font-weight: 730; border-bottom-color: var(--edge); }
+thead th:first-child { border-start-start-radius: 7px; }
+thead th:last-child { border-start-end-radius: 7px; }
+tbody th { font-weight: 680; }
+tbody tr:last-child > * { border-bottom: 0; }
+.fit-two th:first-child { width: 31%; }
+.table-note, figcaption, .meta-note { color: var(--muted); font-size: .89rem; }
+figure { margin: 1.35rem 0 1.6rem; }
+figcaption { margin-top: .6rem; max-width: var(--measure); }
+figcaption strong { color: var(--ink); }
+
+/* Quiet interiors keep the technical diagrams legible inside the heavier frames. */
+.diagram { background: var(--diagram-stage); color: var(--diagram-ink); border: 2px solid var(--edge); border-radius: 11px; box-shadow: var(--offset-small); padding: 1rem; line-height: 1.5; }
+.diagram code { color: var(--diagram-ink); background: var(--diagram-node); }
+.arch { display: grid; gap: .58rem; }
+.arch .node { min-width: 0; padding: .7rem .82rem; border: 1.5px solid var(--edge); border-radius: 7px; background: var(--diagram-node); }
+.diagram .node strong { display: block; color: var(--diagram-ink); }
+.diagram .node span { display: block; font-size: .85rem; color: var(--diagram-muted); }
+.arch .coordinator { background: var(--sky); }
+.arch .coordinator .node, .route-map { background: var(--panel); }
+.arch .workers .node { background: var(--mint); }
+.arch > .node:first-child, .arch > .link { text-align: center; }
+.arch .link, .arch .arrow { color: var(--diagram-accent); }
+.arch .link { font-size: .84rem; font-weight: 650; }
+.arch .arrow { font-size: 1.1rem; vertical-align: -.04em; padding-right: .3rem; }
+.components, .workers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; margin-top: .58rem; }
+.workers { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.diagram .node .tag { color: var(--diagram-accent); font-size: .78rem; font-weight: 700; margin-bottom: .18rem; }
+.legacy { color: var(--diagram-muted); border-top: 1px dashed var(--diagram-line); padding-top: .62rem; font-size: .85rem; }
+.seq { list-style: none; max-width: none; margin: 0; padding: 0; }
+.seq li { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 2.6fr); gap: .8rem; padding: .65rem .64rem; border-bottom: 1px solid var(--diagram-line); font-size: .875rem; }
+.seq li:last-child { border-bottom: 0; }
+.seq .lane { font-weight: 700; color: var(--diagram-accent); }
+.state-flow { display: flex; flex-wrap: wrap; align-items: center; gap: .44rem; }
+.state-flow span { color: var(--diagram-accent); font-size: .91rem; }
+.state-flow .state { border: 1px solid var(--diagram-line); border-radius: 7px; color: var(--diagram-ink); background: var(--diagram-emphasis); padding: .4rem .58rem; }
+.exceptions { margin: .75rem 0 0; padding-top: .67rem; border-top: 1px dashed var(--diagram-line); color: var(--diagram-warning); font-size: .88rem; }
+.example { border: 2px solid var(--edge); border-radius: 10px; background: var(--panel); box-shadow: var(--offset-small); padding: .9rem 1rem .15rem; }
+.example h4 { padding-bottom: .22rem; }
+.wire-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin: 1.1rem 0; }
+.wire-examples h3 { font-size: 1rem; }
+.wire-examples pre { margin: .5rem 0 0; padding: .72rem .8rem; border: 1.5px solid var(--edge); border-radius: 7px; background: var(--panel); color: var(--ink); font: .79rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wire-examples code { font: inherit; background: none; color: inherit; padding: 0; }
+.route-map { display: grid; gap: .45rem; margin: .65rem 0 0; padding: .6rem .72rem; max-width: none; border: 1px solid var(--diagram-line); border-radius: 7px; font-size: .84rem; }
+.route-map div { display: grid; grid-template-columns: minmax(7.1rem, max-content) minmax(0, 1fr); gap: .55rem; }
+.route-map dt { font-weight: 700; color: var(--diagram-accent); }
+.route-map dd { margin: 0; color: var(--diagram-ink); }
+.steps { padding-left: 1.36rem; }
+.steps li { margin: .58rem 0; padding-left: .15rem; }
+.steps li::marker { color: var(--peach-ink); font-weight: 700; }
+.refs li { margin: .5rem 0; }
+.smallprint { color: var(--muted); font-size: .88rem; }
+footer { padding-block: 0 1.45rem; color: var(--muted); font-size: .84rem; }
+@media (max-width: 960px) {
+  main { display: block; }
+  .toc { position: static; display: flex; flex-wrap: wrap; align-items: baseline; gap: .18rem .7rem; margin-bottom: 1.2rem; }
+  .toc-title { flex: 0 0 calc(100% + 1.44rem); }
+  .major:first-child { border-top: 0; }
+}
+@media (max-width: 580px) {
+  body { font-size: 1rem; line-height: 1.65; }
+  .hero { box-shadow: var(--offset-small); border-radius: 11px; }
+  .hero-summary { font-size: 1rem; }
+  .major { padding-block: 1.65rem 1.5rem; }
+  .section-number { width: 2rem; height: 2rem; font-size: .98rem; border-radius: 9px; }
+  table { font-size: .84rem; overflow-wrap: anywhere; }
+  th, td { padding: .52rem .39rem; }
+  .example { padding-inline: .55rem; }
+  .wire-examples { grid-template-columns: minmax(0, 1fr); }
+  .route-map div { grid-template-columns: minmax(0, 1fr); gap: .12rem; }
+  .components, .workers { grid-template-columns: minmax(0, 1fr); }
+  .seq li { grid-template-columns: 1fr; gap: .15rem; padding-inline: .18rem; }
+  .diagram { padding: .75rem; }
+}
+/* Figure 1 remains editable as text and paths. Narrow viewports can scroll the diagram or open its text version. */
+.sequence-stage { padding: .65rem .7rem; container: render-sequence / inline-size; }
+.sequence-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-color: var(--diagram-line) var(--diagram-stage); }
+.sequence-scroll:focus-visible { outline: 2px solid var(--diagram-accent); outline-offset: -2px; border-radius: 6px; }
+.sequence-chart { display: block; width: 100%; height: auto; min-width: 700px; }
+.sequence-chart text { fill: var(--diagram-ink); font: 15px var(--body-font); }
+.sequence-actors rect { fill: var(--diagram-emphasis); stroke: var(--edge); stroke-width: 1.55; }
+.sequence-actors text { font-size: 15.75px; font-weight: 700; }
+.sequence-actors .sequence-subactor { fill: var(--diagram-muted); font-size: 11.75px; font-weight: 500; }
+.sequence-lifelines { fill: none; stroke: var(--diagram-line); stroke-width: 1.35; }
+.sequence-frame { fill: var(--diagram-node); stroke: var(--diagram-line); }
+.sequence-outcome-frame { fill: var(--diagram-stage); stroke: var(--diagram-line); }
+.sequence-chart .sequence-frame-title { fill: var(--diagram-muted); font-size: 13.5px; font-weight: 700; }
+.sequence-divider { fill: none; stroke: var(--diagram-line); stroke-dasharray: 5 4; }
+.sequence-chart .sequence-branch, .sequence-chart .sequence-branch text { fill: var(--diagram-accent); font-size: 15px; font-weight: 750; }
+.sequence-chart .sequence-branch-stop, .sequence-chart .sequence-branch-stop text { fill: var(--diagram-warning); }
+.sequence-message path { fill: none; stroke: var(--diagram-accent); stroke-width: 1.5; marker-end: url(#sequence-arrow); }
+.sequence-return path { stroke-dasharray: 5 4; }
+.sequence-arrowhead { fill: var(--diagram-accent); }
+.sequence-note rect { fill: var(--peach-wash); stroke: var(--diagram-line); }
+.sequence-note text { fill: var(--diagram-warning); font-size: 13.5px; font-weight: 650; }
+.sequence-hint { display: none; margin: .2rem .34rem .65rem; color: var(--diagram-muted); font-size: .85rem; }
+.sequence-hint a { color: var(--diagram-accent); font-weight: 670; }
+.sequence-hint a:focus-visible { outline-color: var(--diagram-accent); }
+.sequence-transcript { margin-top: .7rem; padding: .6rem .88rem; border: 1.5px solid var(--edge); border-radius: 8px; background: var(--panel); }
+.sequence-transcript summary { width: fit-content; scroll-margin-top: 1rem; color: var(--link); font-size: .89rem; font-weight: 670; cursor: pointer; }
+.sequence-transcript summary:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.sequence-transcript:has(summary:target) { border-color: var(--link); }
+.sequence-transcript .seq { margin-top: .55rem; }
+.sequence-transcript .seq li { border-color: var(--line); }
+.sequence-transcript .seq .lane { color: var(--peach-ink); }
+@container render-sequence (width < 700px) {
+  .sequence-hint { display: block; }
+}
+.panel-sequence-stage { container-name: panel-sequence; }
+.panel-sequence { min-width: 510px; }
+.panel-sequence .sequence-message path { marker-end: url(#panel-arrow); }
+@container panel-sequence (width < 510px) {
+  .sequence-hint { display: block; }
+}
+@media print {
+  @page { margin: 15mm; }
+  :root {
+    --paper: #fff;
+    --panel: #fff;
+    --inset: #f3eee6;
+    --line: #bcafa0;
+    --edge: #655a52;
+    --offset: none;
+    --offset-small: none;
+    --peach: #f7e6d9;
+    --peach-wash: #fbf2eb;
+    --lavender: #f3edf8;
+    --mint: #f0f4eb;
+    --butter: #f5efde;
+    --sky: #edf2f6;
+    --rose: #f6edf2;
+    --diagram-stage: #fff;
+    --diagram-node: #faf7f2;
+    --diagram-emphasis: #f2ecf6;
+    --diagram-line: #b9b0b4;
+    --diagram-ink: #302828;
+    --diagram-muted: #544c47;
+    --diagram-accent: #4f3880;
+    --diagram-warning: #873d25;
+  }
+  body { font-size: 10pt; line-height: 1.42; }
+  header[role="banner"] { padding: 0 0 .8rem; border-bottom: 2px solid var(--line); }
+  .hero { padding: 0; background: none; border: 0; }
+  .edition, .hero-summary { color: var(--ink); }
+  .edition { margin-bottom: .6rem; padding: 0; border: 0; background: none; }
+  .hero-summary { font-size: 10pt; }
+  h1 { max-width: none; font-size: 28pt; }
+  h2 { font-size: 20pt; }
+  h3 { font-size: 13pt; }
+  h4 { font-size: 10pt; }
+  main { display: block; padding: 0 0 .5rem; }
+  p, ul, ol, dl, figcaption { max-width: none; }
+  .toc, footer { display: none; }
+  .major { padding: 1rem 0 .5rem; }
+  .major:first-child { border-top: 0; }
+  .major > h3 { margin-top: 1rem; }
+  .section-number { width: 1.45rem; height: 1.45rem; border-radius: 4px; box-shadow: none; font-size: 10pt; }
+  table { font-size: 9pt; margin-block: .5rem; }
+  th, td { padding: .42rem .52rem; }
+  figure { margin-block: .75rem; }
+  .diagram { padding: .65rem; }
+  .seq li { padding: .37rem .52rem; }
+  .arch .node { padding: .5rem .65rem; }
+  h2, h3, h4 { break-after: avoid; }
+  tr, figcaption, figure, .invariant { break-inside: avoid; }
+  thead { display: table-header-group; }
+  .sequence-scroll { overflow: visible; }
+  .sequence-chart { width: auto; max-width: 100%; min-width: 0; max-height: 219mm; margin-inline: auto; }
+  .sequence-hint, .sequence-transcript { display: none; }
+  .diagrams-print { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header role="banner">
+  <div class="hero">
+    <p class="edition">Lumawb Desktop · Design v1.6 · Beta 4 · 7 December 2026</p>
+    <h1>One broker, many Photoshop workers</h1>
+    <p class="hero-summary">Lumawb Desktop accepts photos, predicts Camera Raw settings, and dispatches rendering to Photoshop panels connected from multiple machines. One Lumawb coordinator owns the queue and Activity. Each Photoshop instance produces its own JPEGs.</p>
+  </div>
+</header>
+<main>
+  <nav class="toc" aria-label="Contents">
+    <strong class="toc-title" aria-hidden="true">Contents</strong>
+    <a href="#requirements">Requirements</a>
+    <a href="#entities">Core entities</a>
+    <a href="#interfaces">Interfaces</a>
+    <a href="#flow">Data flow</a>
+    <a href="#panel-connection">Panel ↔ render broker</a>
+    <a href="#design">High-level design</a>
+    <a href="#details">Deep dives</a>
+    <a href="#delivery">Delivery</a>
+    <a href="#references">References</a>
+  </nav>
+
+  <div class="document">
+  <section class="major" id="requirements">
+    <h2><span class="section-number">1.</span> <span>Requirements</span></h2>
+    <p>Preserve Lumawb’s existing photo API and give operators one place to set up, monitor, and troubleshoot a pool of Photoshop workers. Start with a single coordinator on a trusted network. Worker machines can run independently on Windows x64 or Apple Silicon.</p>
+    <aside class="invariant"><strong>Scheduling invariant.</strong> One broker accepts multiple simultaneous panel connections and can dispatch queued jobs across multiple Photoshop machines. Each enrollment has one active render slot and one live session. The operator creates one enrollment per Photoshop installation. Independent installations can render in parallel.</aside>
+    <h3>Functional requirements, in priority order</h3>
+    <ol class="steps">
+      <li><strong>Render or predict.</strong> Clients submit a JPEG or PNG and get a rendered JPEG through the existing API, or use a separate route for settings JSON without Photoshop.</li>
+      <li><strong>Operate the pool.</strong> Operators enroll machines running Lumawb Render Worker <code>0.1.4</code> and see which workers are ready or busy. The broker dispatches jobs across eligible workers automatically.</li>
+      <li><strong>Diagnose each request.</strong> Operators can trace receipt, stage, assigned worker, timings, and final outcome from one Activity view.</li>
+    </ol>
+    <h3>Nonfunctional requirements and pilot targets</h3>
+    <p>These are proposed starting assumptions and acceptance targets. Measure them on the machines that will run the pilot.</p>
+    <table class="fit-two">
+      <thead><tr><th scope="col">Quality</th><th scope="col">Target or limit</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Scale and latency</th><td>Pilot with four healthy workers and typical files of 8 MiB per transfer. Pace eight requests per minute over 30 minutes. Require complete JPEGs for at least 238 of the 240 offered requests (at least 99%) and target p95 of at most 45 seconds from receipt to first response byte for successful JPEG requests. The server must begin the response within 60 seconds. After it starts, give the response body a separate 30-second transfer limit.</td></tr>
+        <tr><th scope="row">Bounded load</th><td>Keep the current 25 MiB input and 30 MiB output limits. Initially cap the prepared JPEG at 30 MiB and bound encoded image memory. Reject excess work before inference when admission or the estimated deadline budget is exhausted.</td></tr>
+        <tr><th scope="row">Failure and restart</th><td>A failed worker must leave other workers free to finish. A single coordinator drops unfinished jobs on restart and preserves slots that need operator recovery. The client may submit a new request after recovery.</td></tr>
+        <tr><th scope="row">Privacy</th><td>Use separate client and worker credentials. Authorize each job transfer and keep image bytes out of Activity log entries. Use trusted HTTPS/WSS for remote workers. Direct HTTP/WS is an opt-in for trusted networks.</td></tr>
+      </tbody>
+    </table>
+    <p>A coordinator and one panel on the same machine are the smallest deployment of this design. Add capacity by enrolling more Photoshop machines.</p>
+  </section>
+
+  <section class="major" id="entities">
+    <h2><span class="section-number">2.</span> <span>Core entities</span></h2>
+    <table class="fit-two">
+      <thead><tr><th scope="col">Entity</th><th scope="col">State the broker owns</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Request</th><td>Request ID, route, receipt time, deadline, and caller-facing outcome. A render request may create one job. Prediction-only requests need none.</td></tr>
+        <tr><th scope="row">Render job</th><td>A job is keyed by its request ID. It holds its deadline, a bounded reservation, prepared JPEG bytes while waiting, and the current assignment. Each assignment has an attempt UUID and a worker session UUID.</td></tr>
+        <tr><th scope="row">Worker</th><td>An operator-chosen enrollment ID with a revocable worker token and one render slot. The broker persists the enrollment’s active or recovered state across restarts.</td></tr>
+        <tr><th scope="row">Panel session</th><td>Broker-issued UUID for the authenticated socket, plus explicit readiness and heartbeat freshness. Reconnecting creates a new session only when the old socket is gone and the enrollment is free of quarantine.</td></tr>
+        <tr><th scope="row">Activity event</th><td>Request or job ID, timestamp, stage, worker identity when assigned, and timings when available.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="major" id="interfaces">
+    <h2><span class="section-number">3.</span> <span>API and system interfaces</span></h2>
+    <table class="fit-two">
+      <thead><tr><th scope="col">Interface</th><th scope="col">Beta 4 contract</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>POST /process</code></th><td>Accept multipart <code>file</code>. Use the selected Photoshop pool, remote renderer, or configured response when no renderer is available. A successful render returns <code>200 image/jpeg</code>.</td></tr>
+        <tr><th scope="row"><code>POST /predict</code><br><code>GET /status</code></th><td>Return settings without rendering, or report the current service and pool snapshot. The local app shows per-worker and request details.</td></tr>
+        <tr><th scope="row">Worker pairing and control<br><code>POST {base}/worker/v1/pair</code><br><code>WS(S) {base}/worker/v1/connect</code></th><td>Exchange a single-use code for a worker credential. The session uses JSON authentication, readiness, heartbeats, and assignments. <a href="#panel-connection">See the connection sequence in §4a</a>.</td></tr>
+        <tr><th scope="row">Worker image transfers<br><code>GET …/attempts/{attemptId}/input</code><br><code>PUT …/attempts/{attemptId}/result</code></th><td>Transfer raw JPEG bytes under <code>{base}/worker/v1</code>. Both requests carry the worker bearer token and <code>X-Worker-Session</code>. The broker validates the current attempt and returns <code>204</code> for an accepted result.</td></tr>
+      </tbody>
+    </table>
+    <div class="wire-examples">
+      <div>
+        <h3>Pool request and responses</h3>
+        <pre><code>POST /process
+Authorization: Bearer &lt;client token when configured&gt;
+Content-Type: multipart/form-data; boundary=photo
+
+--photo
+Content-Disposition: form-data; name="file"; filename="input.jpg"
+Content-Type: image/jpeg
+
+[JPEG bytes]
+--photo--
+
+200 OK · Content-Type: image/jpeg
+X-Lumawb-Request-Id: 103
+X-Lumawb-Rendered: true
+
+429 Too Many Requests
+X-Lumawb-Request-Id: 104
+{"code":"pool_capacity_exhausted",
+ "detail":"Photoshop pool admission or deadline budget is full"}</code></pre>
+      </div>
+      <div>
+        <h3>Dispatch to one worker</h3>
+        <pre><code>{
+  "type": "start",
+  "attemptId": "3b053bc1-b261-474e-a1fb-8be9e501f83c"
+}</code></pre>
+        <p class="table-note">The attempt UUID identifies both transfers. The broker checks it against the worker ID, current session, and deadline. A stale or superseded attempt returns <code>409 stale_attempt</code>.</p>
+      </div>
+    </div>
+    <p class="table-note">Other pool errors include <code>503 pool_unavailable</code>, <code>502 pool_render_failed</code>, and <code>504 pool_timeout</code>. The numeric request ID is returned on pooled responses.</p>
+  </section>
+
+  <section class="major" id="flow">
+    <h2><span class="section-number">4.</span> <span>Data flow</span></h2>
+    <figure class="diagrams-print" aria-labelledby="sequence-caption">
+      <div class="diagram sequence-stage">
+        <p class="sequence-hint">Scroll sideways <span aria-hidden="true">→</span> for all four lanes. <a href="#sequence-text">Skip to the text version</a></p>
+        <div class="sequence-scroll" role="region" aria-label="Render request sequence diagram" tabindex="0">
+          <svg class="sequence-chart" viewBox="0 0 800 1088" role="img" aria-labelledby="sequence-chart-title sequence-chart-description" xmlns="http://www.w3.org/2000/svg">
+            <title id="sequence-chart-title">One render request across four lifelines</title>
+            <desc id="sequence-chart-description">The API client uploads an image to Lumawb. The broker admits the request or returns 503 when there are no healthy workers or 429 when capacity is full. An accepted job goes to one assigned Photoshop panel from the pool. The client receives a validated JPEG or a terminal error or timeout. Activity links the receipt to the outcome and timings.</desc>
+            <defs>
+              <marker id="sequence-arrow" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto" markerUnits="strokeWidth">
+                <path d="M0 0 7 3.5 0 7Z" class="sequence-arrowhead"/>
+              </marker>
+            </defs>
+
+            <!-- Alternatives are separate boxes inside a common frame. Only the accepted path reaches rendering. -->
+            <rect x="15" y="268" width="770" height="753" rx="13" class="sequence-frame"/>
+            <rect x="30" y="727" width="740" height="280" rx="11" class="sequence-outcome-frame"/>
+            <g class="sequence-lifelines" aria-hidden="true">
+              <path d="M80 64V1070M273 64V1070M497 64V1070M704 64V1070"/>
+            </g>
+            <g class="sequence-actors" text-anchor="middle">
+              <rect x="15" y="13" width="130" height="51" rx="9"/><text x="80" y="44">API client</text>
+              <rect x="202" y="13" width="142" height="51" rx="9"/><text x="273" y="44">Lumawb API</text>
+              <rect x="426" y="13" width="142" height="51" rx="9"/><text x="497" y="44">Render broker</text>
+              <rect x="620" y="13" width="168" height="51" rx="9"/><text x="704" y="36">Photoshop panel</text><text x="704" y="53" class="sequence-subactor">Assigned pool worker</text>
+            </g>
+
+            <g class="sequence-message" text-anchor="middle">
+              <text x="600" y="91">Authenticate and signal ready</text><path d="M704 99H501"/>
+              <text x="176" y="133">POST /process</text><path d="M80 141H269"/>
+              <text x="385" y="230">Check readiness and reserve</text><path d="M273 238H493"/>
+            </g>
+            <g class="sequence-note">
+              <rect x="158" y="160" width="230" height="42" rx="8"/>
+              <text x="273" y="186" text-anchor="middle">Activity logs receipt + request ID</text>
+            </g>
+
+            <text x="34" y="290" class="sequence-frame-title">Admission · one path per request</text>
+            <g class="sequence-divider" aria-hidden="true"><path d="M16 382H784M16 476H784M31 891H769"/></g>
+            <g class="sequence-branch sequence-branch-stop" text-anchor="middle">
+              <text x="557" y="316">No healthy worker · stop</text>
+              <text x="557" y="410">Healthy pool, capacity full · stop</text>
+            </g>
+            <text x="557" y="504" text-anchor="middle" class="sequence-branch">Accepted · continue</text>
+            <g class="sequence-message sequence-return" text-anchor="middle">
+              <text x="385" y="340">Pool unavailable</text><path d="M497 348H277"/>
+              <text x="176" y="366">503 before inference</text><path d="M273 374H84"/>
+              <text x="385" y="434">Capacity exhausted</text><path d="M497 442H277"/>
+              <text x="176" y="460">429 before inference</text><path d="M273 468H84"/>
+              <text x="385" y="528">Reservation confirmed</text><path d="M497 536H277"/>
+            </g>
+            <g class="sequence-note" text-anchor="middle">
+              <rect x="169" y="547" width="208" height="38" rx="8"/>
+              <text x="273" y="571">Infer settings and embed XMP</text>
+              <rect x="608" y="681" width="181" height="34" rx="8"/>
+              <text x="698.5" y="703">Photoshop renders JPEG</text>
+            </g>
+            <g class="sequence-message" text-anchor="middle">
+              <text x="385" y="601">Queue JPEG with deadline</text><path d="M273 609H493"/>
+              <text x="600" y="633">Send start + attempt UUID</text><path d="M497 641H700"/>
+              <text x="600" y="665">Fetch prepared JPEG</text><path d="M704 673H501"/>
+            </g>
+
+            <text x="47" y="749" class="sequence-frame-title">Render outcome · accepted jobs only</text>
+            <text x="557" y="775" text-anchor="middle" class="sequence-branch">Completed before deadline</text>
+            <g class="sequence-message" text-anchor="middle">
+              <text x="600" y="802">Upload JPEG for this attempt</text><path d="M704 810H501"/>
+            </g>
+            <g class="sequence-message sequence-return" text-anchor="middle">
+              <text x="385" y="834">Validate and return JPEG</text><path d="M497 842H277"/>
+              <text x="176" y="865">200 image/jpeg</text><path d="M273 873H84"/>
+            </g>
+            <text x="557" y="914" text-anchor="middle" class="sequence-branch sequence-branch-stop">Worker fails or deadline expires</text>
+            <g class="sequence-message sequence-return" text-anchor="middle">
+              <text x="385" y="948">Terminal outcome with stage</text><path d="M497 956H277"/>
+              <text x="176" y="980">Render error or timeout</text><path d="M273 988H84"/>
+            </g>
+            <g class="sequence-note" text-anchor="middle">
+              <rect x="115" y="1033" width="316" height="38" rx="8"/>
+              <text x="273" y="1057">Activity logs the outcome and elapsed time</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <figcaption id="sequence-caption"><strong>Figure 1.</strong> One render request in pool mode. Panel B can run while Photoshop on machine A is working on another job.</figcaption>
+      <details class="sequence-transcript">
+        <summary id="sequence-text">Read the sequence as text</summary>
+        <ol class="seq" aria-label="Sequence of a render request">
+          <li><span class="lane">Panels → Broker</span><span>Open authenticated sockets from each enrollment. The broker checks explicit readiness, heartbeat freshness, and the worker slot before dispatch. <a href="#panel-connection">See §4a</a>.</span></li>
+          <li><span class="lane">Client → Lumawb API</span><span>Submit <code>POST /process</code>. Log receipt, validate access, then atomically reserve a place in the selected pool. Return <code>503</code> if unavailable or <code>429</code> if full, before inference.</span></li>
+          <li><span class="lane">Lumawb → Broker</span><span>Infer the settings, embed XMP in the JPEG, and enqueue the prepared job with its original deadline.</span></li>
+          <li><span class="lane">Broker → Panel B</span><span>Choose an eligible worker, reserve its slot, and send <code>start</code> with the attempt UUID. Panel B uses that UUID to fetch its input.</span></li>
+          <li><span class="lane">Panel B → Broker</span><span>Photoshop opens the prepared JPEG, renders it, and exports a temporary JPEG. Panel B uploads the result. The broker validates the JPEG and checks that the attempt is still current. A valid result releases the slot. The panel sends <code>ready</code> once it can take another job. An uncertain outcome after dispatch quarantines that worker.</span></li>
+          <li><span class="lane">Lumawb API → Client</span><span>Return the valid JPEG or a terminal error. Link the outcome and timings to the receipt in Activity.</span></li>
+        </ol>
+      </details>
+    </figure>
+  </section>
+
+  <section class="major" id="panel-connection">
+    <h2><span class="section-number">4a.</span> <span>Photoshop panel ↔ render broker</span></h2>
+    <p>Beta 4 uses Lumawb Render Worker <code>0.1.4</code> and worker protocol v1. Each enrollment connects to a broker base address with an optional path prefix. The panel uses WS for HTTP addresses and WSS for HTTPS addresses. A previously paired panel can reuse the worker token it saved for that address.</p>
+    <figure class="diagrams-print" aria-labelledby="panel-sequence-caption">
+      <div class="diagram sequence-stage panel-sequence-stage">
+        <p class="sequence-hint">Scroll sideways <span aria-hidden="true">→</span> to see both lanes. <a href="#panel-wire">Read the wire contract</a></p>
+        <div class="sequence-scroll" role="region" aria-label="Photoshop panel and Lumawb broker sequence" tabindex="0">
+          <svg class="sequence-chart panel-sequence" viewBox="0 0 688 606" role="img" aria-labelledby="panel-sequence-title panel-sequence-description" xmlns="http://www.w3.org/2000/svg">
+            <title id="panel-sequence-title">Worker v1 pairing, session and one successful render</title>
+            <desc id="panel-sequence-description">The panel exchanges a pairing code for a worker token, authenticates the WebSocket session and announces readiness. After an assignment it fetches the JPEG, renders in Photoshop, uploads a raw JPEG, receives HTTP 204 and announces readiness again.</desc>
+            <defs><marker id="panel-arrow" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 7 3.5 0 7Z" class="sequence-arrowhead"/></marker></defs>
+            <rect x="16" y="239" width="656" height="82" rx="10" class="sequence-frame"/>
+            <g class="sequence-lifelines" aria-hidden="true"><path d="M105 59V597M583 59V597"/></g>
+            <g class="sequence-actors" text-anchor="middle">
+              <rect x="12" y="12" width="186" height="47" rx="8"/><text x="105" y="33">Photoshop panel</text><text x="105" y="49" class="sequence-subactor">Lumawb Render Worker (v1)</text>
+              <rect x="490" y="12" width="186" height="47" rx="8"/><text x="583" y="33">Lumawb broker</text><text x="583" y="49" class="sequence-subactor">One shared render pool</text>
+            </g>
+            <text x="28" y="257" class="sequence-frame-title">Heartbeat repeats</text>
+            <g text-anchor="middle">
+              <g class="sequence-message"><text x="344" y="84">POST /worker/v1/pair · one-time code</text><path d="M105 92H579"/></g>
+              <g class="sequence-message sequence-return"><text x="344" y="119">201 · worker ID and worker token</text><path d="M583 127H109"/></g>
+              <g class="sequence-message"><text x="344" y="154">WS(S) /worker/v1/connect · JSON hello + worker token</text><path d="M105 162H579"/></g>
+              <g class="sequence-message sequence-return"><text x="344" y="189">welcome · worker ID and session UUID</text><path d="M583 197H109"/></g>
+              <g class="sequence-message"><text x="344" y="224">ready</text><path d="M105 232H579"/></g>
+              <g class="sequence-message"><text x="344" y="266">JSON ping</text><path d="M583 274H109"/></g>
+              <g class="sequence-message"><text x="344" y="301">JSON pong</text><path d="M105 309H579"/></g>
+              <g class="sequence-message"><text x="344" y="354">start · attemptId</text><path d="M583 362H109"/></g>
+              <g class="sequence-message"><text x="344" y="389">GET /worker/v1/attempts/{attemptId}/input</text><path d="M105 397H579"/></g>
+              <g class="sequence-message sequence-return"><text x="344" y="424">200 · JPEG with Camera Raw XMP</text><path d="M583 432H109"/></g>
+              <g class="sequence-message"><text x="344" y="506">PUT /worker/v1/attempts/{attemptId}/result · raw JPEG</text><path d="M105 514H579"/></g>
+              <g class="sequence-message sequence-return"><text x="344" y="541">204 · result accepted</text><path d="M583 549H109"/></g>
+              <g class="sequence-message"><text x="344" y="576">ready · next job can be assigned</text><path d="M105 584H579"/></g>
+            </g>
+            <g class="sequence-note" text-anchor="middle">
+              <rect x="493" y="325" width="180" height="22" rx="6"/><text x="583" y="341">Persist active slot</text>
+              <rect x="12" y="447" width="186" height="31" rx="6"/><text x="105" y="467">Render and clean up</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <figcaption id="panel-sequence-caption"><strong>Figure 1a.</strong> First pairing and one successful attempt. Other enrollments connect independently and can render in parallel.</figcaption>
+    </figure>
+    <h3 id="panel-wire">Wire contract and broker rules</h3>
+    <table class="fit-two">
+      <thead><tr><th scope="col">Exchange</th><th scope="col">Worker v1 behavior</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Pair</th><td>Send JSON <code>{"code":"…"}</code> to <code>POST /worker/v1/pair</code> at the configured base. A code expires in five minutes and can be redeemed once. The <code>201</code> response contains <code>workerId</code> and <code>workerToken</code>. The panel stores the credential in UXP Secure Storage for that address.</td></tr>
+        <tr><th scope="row">Open a session</th><td>Connect to <code>/worker/v1/connect</code> and send JSON <code>hello</code> with <code>workerToken</code>. The broker rejects a second live socket for the same enrollment and sends <code>welcome</code> with <code>workerId</code> and <code>sessionId</code> on success.</td></tr>
+        <tr><th scope="row">Report readiness</th><td>Send <code>ready</code> after welcome and after each completed or acknowledged failed attempt. The broker sends JSON <code>ping</code> every five seconds. A session with no recent <code>pong</code> becomes stale after 15 seconds. A ready message during an active assignment cannot free its slot.</td></tr>
+        <tr><th scope="row">Assign and fetch</th><td>Persist the active marker before dispatch. Send <code>start</code> with a fresh <code>attemptId</code>. Fetch the input via <code>GET /worker/v1/attempts/{attemptId}/input</code>. Both image transfers use the worker bearer token and <code>X-Worker-Session</code>. The broker authorizes by the current enrollment, session and attempt.</td></tr>
+        <tr><th scope="row">Finish or fail</th><td>Submit the raw <code>image/jpeg</code> with <code>PUT /worker/v1/attempts/{attemptId}/result</code>. A validated current result gets <code>204</code>. After confirmed local cleanup, a worker may report <code>failed</code> over the socket and wait for <code>failed_ack</code>. Either outcome requires a new <code>ready</code> before dispatch.</td></tr>
+        <tr><th scope="row">Recover an uncertain slot</th><td>Disconnect, timeout or caller cancellation after dispatch can leave Photoshop working. Quarantine the enrollment and preserve the marker across restart. Verify the host is idle and the old socket has closed before recovery. Other workers can continue.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="major" id="design">
+    <h2><span class="section-number">5.</span> <span>High-level design</span></h2>
+    <figure class="diagrams-print" aria-labelledby="architecture-caption">
+      <div class="diagram arch">
+        <div class="node"><strong>Image request clients</strong><span>Send photos and receive JPEGs or errors.</span></div>
+        <div class="link"><span class="arrow" aria-hidden="true">↕</span> Client API · HTTP on loopback by default · optional LAN access with a client bearer token</div>
+        <div class="node coordinator">
+          <strong>Coordinator machine · Lumawb Desktop</strong>
+          <span>The Lumawb window shows API state, worker availability, and Activity.</span>
+          <div class="components">
+            <div class="node"><strong>Axum API</strong><span>Authentication, limits, request IDs</span></div>
+            <div class="node"><strong>ONNX inference</strong><span>Camera Raw settings and JPEG with XMP</span></div>
+            <div class="node"><strong>Rust broker</strong><span>Admission, in-memory queue and JPEGs, durable worker recovery</span></div>
+          </div>
+          <dl class="route-map" aria-label="Paths through the coordinator">
+            <div><dt><code>POST /process</code></dt><dd>One render endpoint. In pool mode, the API admits work, runs ONNX inference, and queues the prepared image for one worker. The validated JPEG returns through the API.</dd></div>
+            <div><dt><code>POST /predict</code></dt><dd>API → ONNX inference → settings JSON → caller. This route bypasses the broker.</dd></div>
+            <div><dt><code>GET /status</code></dt><dd>API → in-process service and broker snapshot → status JSON → caller. Reading status requires no inference or panel round trip.</dd></div>
+          </dl>
+        </div>
+        <div class="link"><span class="arrow" aria-hidden="true">↕</span> Worker protocol v1 · local HTTP/WS, trusted HTTPS/WSS proxy, or opt-in HTTP/WS on a separate worker-only port</div>
+        <div class="workers">
+          <div class="node"><span class="tag">Machine A</span><strong>Photoshop + Camera Raw</strong><span>Paired UXP panel · one render slot</span></div>
+          <div class="node"><span class="tag">Machine B, C, …</span><strong>Photoshop + Camera Raw</strong><span>One independently enrolled worker per machine</span></div>
+        </div>
+        <div class="legacy"><strong>Existing renderer option.</strong> The same <code>/process</code> endpoint can use the existing remote renderer over HTTP or HTTPS. That renderer manages its own clients. With no renderer configured, the selected fallback applies.</div>
+      </div>
+      <figcaption id="architecture-caption"><strong>Figure 2.</strong> Deployment and network boundaries. Workers initiate their own connections. They can share a network with API clients through separately authorized interfaces.</figcaption>
+    </figure>
+    <h3>Key technologies and why</h3>
+    <table class="fit-two">
+      <thead><tr><th scope="col">Building block</th><th scope="col">Choice and tradeoff</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">API and scheduler</th><td>Use Tauri and Axum with a single Tokio scheduler and bounded in-memory queue. One broker serializes state changes. A broker restart interrupts active work. If an acknowledged job must survive a restart, store job records and image references in SQLite with a durable disk spool and reconcile interrupted attempts before resuming dispatch.</td></tr>
+        <tr><th scope="row">Worker control and bytes</th><td>WebSocket carries readiness, assignments and heartbeats. HTTP or HTTPS carries bounded raw JPEGs. The worker-only network listener exposes no client API routes.</td></tr>
+        <tr><th scope="row">Image storage</th><td>The coordinator keeps bounded encoded images in memory and persists only worker recovery state. The panel creates and deletes its own temporary JPEGs. A durable spool or blob store is a future option for jobs that must survive a restart.</td></tr>
+        <tr><th scope="row">Rendering</th><td>Use ONNX Runtime for inference and the Adobe UXP panel for opening, rendering, and exporting in Photoshop. Qualify the Photoshop and Camera Raw versions used in the pool if output parity matters.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="major" id="details">
+    <h2><span class="section-number">6.</span> <span>Deep dives</span></h2>
+    <h3>Dispatch across many panels</h3>
+    <ol class="steps">
+      <li><strong>Admit work.</strong> Count jobs preparing input, queued jobs, and active jobs against the coordinator’s limits. Reserve an admission slot before running inference. Reserve bounded capacity for encoded images and enforce per-payload size limits.</li>
+      <li><strong>Choose a worker.</strong> Take the oldest prepared job for the configured pool. Rotate across authenticated, live workers with free slots. Skip busy workers and retain queued work while healthy workers are busy.</li>
+      <li><strong>Reserve, then send.</strong> Update the job and the worker’s slot together before sending <code>start</code> to its active session. Use a fresh attempt UUID. Reject duplicate live sessions for the same enrollment. Use one enrollment per Photoshop installation.</li>
+      <li><strong>Release safely.</strong> Free the slot after a validated result or an acknowledged failure with cleanup confirmed. Wait for a fresh <code>ready</code> before dispatching again. Quarantine an uncertain attempt until an operator verifies the host is idle and recovers it.</li>
+    </ol>
+    <div class="example">
+      <h4>Example · three connection attempts, two render slots</h4>
+      <table>
+        <thead><tr><th scope="col">Event</th><th scope="col">Machine A</th><th scope="col">Machine B</th><th scope="col">Waiting</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Jobs 101–103 arrive</th><td>Panel A1 renders 101. The broker rejects duplicate A2.</td><td>Panel B1 renders 102.</td><td>103</td></tr>
+          <tr><th scope="row">B finishes first</th><td>101 continues.</td><td>B1 sends <code>ready</code> and takes 103.</td><td>None</td></tr>
+          <tr><th scope="row">A1 disconnects</th><td>101 fails for the caller. The broker holds A’s slot for operator recovery.</td><td>103 continues.</td><td>Later work can wait for B.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>How the deadline sets the queue limit</h3>
+    <p><strong>Find the bottleneck.</strong> Four workers at an assumed 20 seconds per render can process 12 images per minute. One inference lane at 4 seconds per image can prepare 15 per minute. With an 8 MiB transfer on each leg, the coordinator receives 16 MiB and sends 16 MiB per job. An effective 10 MiB/s in each direction supports roughly 37 jobs per minute on bandwidth alone. Photoshop is the expected constraint under these assumptions, so the pilot offers eight requests per minute. Measure inference, transfer and render time separately to check that assumption.</p>
+    <p><strong>Bound waiting at admission.</strong> The broker allows up to 60 seconds from receipt to response production. Preparation has 10 seconds from receipt, including upload, inference and JPEG preparation. A prepared job can wait up to 20 seconds. From dispatch, both worker transfers, rendering and result validation share up to 30 seconds, capped by the overall deadline. The returned JPEG has a separate 30-second body transfer limit. Desktop allows up to 16 enrollments, four active worker slots, and four admitted jobs preparing or queued, subject to an eight-request limit in pool mode. For each arrival, estimate the first feasible worker start from work already admitted and the workers’ remaining times. Admit only if the prep budget, the 20-second queue budget, and the end-to-end deadline still fit. Recheck at dispatch and time out a job whose deadline has expired.</p>
+    <p><strong>Example under degraded capacity.</strong> If two workers remain and each has 12 seconds left, the first two already-prepared jobs can start in 12 seconds. The next cannot start for roughly 42 seconds using the estimator’s 30-second assignment allowance. Return <code>429</code> before inference even if the fixed job cap would allow another entry. This is a sizing estimate. A sudden slowdown can still cause an admitted job to time out.</p>
+    <p><strong>Bound bytes too.</strong> A job can temporarily hold an encoded input, prepared JPEG, and output. At the 25 + 30 + 30 MiB payload limits, eight reservations account for up to 680 MiB of encoded image data. Decoded images and model memory are additional. The reservation follows work and transfers until their buffers are released.</p>
+
+    <h3>Job transitions, retries, and ownership</h3>
+    <figure class="diagrams-print">
+      <div class="diagram" role="group" aria-label="Job state diagram">
+        <div class="state-flow">
+          <span class="state">Preparing</span><span aria-hidden="true">→</span>
+          <span class="state">Queued</span><span aria-hidden="true">→</span>
+          <span class="state">Dispatched</span><span aria-hidden="true">→</span>
+          <span class="state">Input fetched</span><span aria-hidden="true">→</span>
+          <span class="state">Completed</span>
+        </div>
+        <div class="exceptions">Any active stage can end in Failed, Cancelled, or Timed out. If Photoshop may still be running after dispatch, quarantine that worker’s slot.</div>
+      </div>
+      <figcaption><strong>Figure 3.</strong> Observable stages of an attempt. A deadline can end the request while Photoshop is still working. The quarantined slot stays unavailable until operator recovery.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>One deadline per request.</strong> Carry the remaining budget through inference, queueing, and rendering. Expired requests return a timeout. A caller disconnect records cancellation. After dispatch, assume Photoshop may continue and apply the same quarantine rule. Activity distinguishes caller cancellation from the worker’s outcome.</li>
+      <li><strong>Safe retries.</strong> Reassign only while the broker can prove the dispatch never reached Photoshop and the original budget still fits. When delivery is ambiguous, terminate the request and quarantine the slot. Reject late and repeated uploads for terminal attempts. If caller retries need deduplication, add a client idempotency key to submissions.</li>
+      <li><strong>Reconnects.</strong> Use the enrolled worker identity and current session generation to fence a previous connection’s transfers. Restore persistent quarantine after a broker restart. An operator verifies that the local Photoshop work has ended before releasing the slot, and the panel reconnects before receiving another job.</li>
+    </ul>
+
+    <h3>Network and readiness</h3>
+    <p>Worker routes are available on loopback by default. A trusted HTTPS proxy can forward the worker routes to loopback. For direct HTTP/WS, explicitly enable a separate worker-only listener on a port different from the client API port. Use an address and optional path prefix reachable by the panels. HTTP sends photos and credentials without encryption. Give each enrolled worker revocable credentials scoped to the worker interface. Authorize input and output against the job assignment even if a worker has a valid connection. The client API keeps its own credentials and limits.</p>
+    <p>Show <strong>API running</strong> and <strong>Photoshop pool status</strong> independently. Report ready, busy, disconnected, and quarantined workers. Readiness combines an authenticated live session, an explicit panel <code>ready</code> message and a free slot. If the selected pool has no healthy usable workers, return <code>503</code> before inference. If healthy workers exist but admission is full, return <code>429</code>. Temporary data and logs stay on their respective machines subject to cleanup.</p>
+
+    <h3>Hello Interview patterns and core concepts</h3>
+    <table class="fit-two">
+      <thead><tr><th scope="col">Pattern or concept</th><th scope="col">Application</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><a href="https://www.hellointerview.com/learn/system-design/patterns/dealing-with-contention">Dealing with contention</a></th><td>A single scheduler owns assignment state and protects each exclusive Photoshop slot. Bound admissions to provide backpressure.</td></tr>
+        <tr><th scope="row"><a href="https://www.hellointerview.com/learn/system-design/patterns/long-running-tasks">Long-running tasks</a></th><td>Separate queuing and execution internally. Use a job ID to correlate work and results, with an optional public async API later.</td></tr>
+        <tr><th scope="row"><a href="https://www.hellointerview.com/learn/system-design/patterns/multi-step-processes">Multi-step processes</a></th><td>Record explicit stages and terminal outcomes. Use attempt IDs and cleanup rules so retries or late responses cannot corrupt the final state.</td></tr>
+        <tr><th scope="row"><a href="https://www.hellointerview.com/learn/system-design/patterns/large-blobs">Handling large blobs</a></th><td>Keep large image bytes out of control messages and job metadata. Transfer them over bounded streams.</td></tr>
+        <tr><th scope="row"><a href="https://www.hellointerview.com/learn/system-design/core-concepts/networking-essentials">Networking and reliability</a></th><td>Use request/response HTTP for clients and bytes, a bidirectional socket for dispatch, and heartbeats plus deadlines for failure detection.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="major" id="delivery">
+    <h2><span class="section-number">7.</span> <span>Delivery and verification</span></h2>
+    <p><strong>Verified with Beta 4.</strong> Real Photoshop on the coordinator Mac paired through the machine’s LAN IP and its local hostname, returned a rendered JPEG through <code>/process</code>, and returned to Ready. Simulations exercised direct HTTP/WS and trusted HTTPS/WSS, concurrent assignments, stale results, and persistent quarantine. The public release provides Windows and Apple Silicon Desktop installers, a CCX and the panel source. <a href="https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.4">Beta 4 release and verification notes</a>.</p>
+    <h3>Remaining acceptance checks</h3>
+    <ol class="steps">
+      <li><strong>Verify real remote workers.</strong> Repeat on separate Mac and Windows Photoshop machines. Check HTTP IP, HTTP hostname, trusted HTTPS, and CCX installation through Creative Cloud. Record the hosts and transport that actually passed.</li>
+      <li><strong>Compare the pixels across platforms.</strong> Render the same synthetic image with edited and neutral XMP. Compare results with a verified Adobe export and record Photoshop and Camera Raw versions, orientation and color profile.</li>
+      <li><strong>Verify parallel rendering on real hosts.</strong> Send overlapping jobs to two independent worker machines. Check that a second live session for one enrollment is rejected and that a quarantined enrollment does not block another worker.</li>
+      <li><strong>Run the four-worker load pilot.</strong> Use the workload in §1. Count complete JPEGs at the client out of all 240 offered requests. Track rejects and timeouts separately and measure p95 first-byte latency on successful requests. Check the encoded memory budget under a burst and with two workers disconnected.</li>
+    </ol>
+    <p class="meta-note">The four-worker throughput and latency figures are pilot targets. <a href="https://github.com/VGabby/lumawb-desktop-releases/blob/0.3.x/docs/0.3.0-beta.4/setup.md">Installation, pairing, and recovery guide</a>.</p>
+  </section>
+
+  <section class="major" id="references">
+    <h2>References and revision history</h2>
+    <ul class="refs">
+      <li><a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery">Hello Interview Delivery Framework</a>, <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies">Key Technologies</a>, and <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/core-concepts">Core Concepts</a>.</li>
+      <li><a href="https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.4">Lumawb Desktop Beta 4 and Lumawb Render Worker 0.1.4</a>. <a href="https://github.com/VGabby/lumawb-desktop-releases/blob/0.3.x/docs/0.3.0-beta.4/setup.md">Setup guide</a>.</li>
+      <li>Historical protocol reference: <a href="https://github.com/bdaico/photoshop-retouch-plugin/tree/9dbc0172522c61cecce2ab839ebca522016fc505">third-party renderer revision <code>9dbc017</code></a>.</li>
+      <li>Adobe guidance for <a href="https://developer.adobe.com/uxp/guides/how-to/recipes/network/">UXP networking</a>, <a href="https://developer.adobe.com/uxp/guides/how-to/distribution/install/">plugin installation</a>, and <a href="https://helpx.adobe.com/camera-raw/desktop/get-started/overview-and-setup/navigate-open-save-images-camera.html">Camera Raw JPEG handling</a>.</li>
+    </ul>
+    <!-- Add each future revision here and update the edition in the header. -->
+    <p class="smallprint"><strong>v1.6 · 7 December 2026.</strong> Aligned both designs with Beta 4. Updated the render API, v1 worker sequence, network boundaries, deadlines, and verification status.</p>
+    <p class="smallprint"><strong>v1.5 · 5 December 2026.</strong> Pinned the renderer to <code>9dbc017</code>, added the panel connection sequence, and revised readiness, assignment, and recovery for the unchanged panel.</p>
+    <p class="smallprint"><strong>v1.4 · 3 December 2026.</strong> Restyled the document in Cozy Neubrutalism with pastel sections and outlined diagrams.</p>
+    <p class="smallprint"><strong>v1.3 · 3 December 2026.</strong> Split functional requirements from measurable pilot targets, added API examples and route paths, and derived the queue and spool limits from explicit assumptions.</p>
+    <p class="smallprint"><strong>v1.2 · 3 December 2026.</strong> Restored the sequence diagram and adopted the reading palette from <a href="https://ddia-study-lab.vercel.app/ch2-nonfunctional/index.html">DDIA Study Lab</a>.</p>
+    <p class="smallprint"><strong>v1.1 · 3 December 2026.</strong> Converted the Delivery Framework answer to HTML and replaced the single-worker assumption with a shared multi-machine pool. Defined worker capacity, assignment ownership, recovery, and verification.</p>
+  </section>
+  </div>
+</main>
+<footer>Lumawb Desktop · Engineering design proposal</footer>
+</body>
+</html>
