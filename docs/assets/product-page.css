@@ -75,7 +75,7 @@ code { border-radius: 4px; background: var(--lavender-light); padding: .16em .38
 .is-interactive .comparison-divider { display: block; position: absolute; inset-block: 0; left: var(--split, 54%); width: 2px; transform: translateX(-50%); background: var(--panel); pointer-events: none; }
 .comparison-controls:not([hidden]) { display: grid; grid-template-columns: auto minmax(4rem, 1fr); gap: 1rem; align-items: center; padding: .55rem .76rem; border-top: var(--border); font-size: .8rem; font-weight: 680; }
 .comparison-controls input { width: 100%; min-height: 2rem; margin: 0; accent-color: var(--lavender-dark); cursor: ew-resize; }
-.proof-caption, .activity figcaption, .network-figure figcaption { margin-top: .75rem; font-size: .85rem; color: var(--muted); }
+.proof-caption, .operator-screens figcaption, .network-figure figcaption { margin-top: .75rem; font-size: .85rem; color: var(--muted); }
 
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 2.4rem); margin: 1.65rem 0 0; padding: 0; list-style: none; counter-reset: workflow; }
 .steps li { display: grid; grid-template-columns: 2.05rem 1fr; align-content: start; gap: .5rem .82rem; border-top: 1px solid var(--line); padding-top: 1rem; counter-increment: workflow; }
@@ -84,14 +84,16 @@ code { border-radius: 4px; background: var(--lavender-light); padding: .16em .38
 .steps p { grid-column: 2; color: var(--muted); }
 
 .capabilities, .downloads { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.25fr); align-items: start; gap: clamp(1.65rem, 5vw, 5rem); }
+.capabilities { grid-template-columns: minmax(0, .72fr) minmax(0, 1.62fr); gap: clamp(1.65rem, 4vw, 4rem); }
 .routes { margin-top: 1.1rem; border-block: 1px solid var(--line); }
 .routes div { display: grid; gap: .35rem; padding: .7rem 0; }
 .routes div + div { border-top: 1px solid var(--line); }
 .routes dt code { font-size: .91rem; }
 .routes dd, .operator-copy, .section-intro p, .downloads p { color: var(--muted); }
 .operator-copy { margin-block: 1rem .48rem; }
-.activity { align-self: center; }
-.activity img { width: 100%; border: var(--border); border-radius: .75rem; }
+.operator-screens { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.5fr); gap: clamp(.7rem, 1.6vw, 1.3rem); align-self: center; }
+.operator-screens img { width: 100%; border: var(--border); border-radius: .75rem; }
+.operator-screens figcaption strong { color: var(--ink); }
 .section-intro { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: .75rem 2rem; }
 .section-intro p { max-width: 50ch; }
 .network-figure { margin-top: 1.45rem; padding: clamp(.85rem, 2.6vw, 2rem); border: var(--border); border-radius: .85rem; background: var(--panel); }
@@ -116,6 +118,7 @@ code { border-radius: 4px; background: var(--lavender-light); padding: .16em .38
 .case-study p + p { margin-top: .9rem; }
 .case-study .text-link { display: inline-block; margin-top: .9rem; }
 
+.download-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; }
 .downloads p { margin: .65rem 0 .9rem; max-width: 39ch; }
 .download-list { list-style: none; margin: 0; padding: 0; border-block: var(--border); }
 .download-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .85rem; padding-block: .6rem; }
@@ -131,6 +134,7 @@ code { border-radius: 4px; background: var(--lavender-light); padding: .16em .38
 @media (max-width: 920px) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.65rem; }
   .hero-copy h1 { font-size: clamp(2.7rem, 5vw, 3.6rem); }
+  .capabilities { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 800px) {
@@ -159,6 +163,8 @@ code { border-radius: 4px; background: var(--lavender-light); padding: .16em .38
   .comparison-controls:not([hidden]) { gap: .48rem; }
   .downloads { gap: 1.25rem; }
   .download-list li { min-height: 4rem; }
+  .operator-screens { grid-template-columns: minmax(0, 1fr); gap: 1.35rem; }
+  .worker-panel { max-width: 22rem; }
 }
 
 @media (forced-colors: active) {
