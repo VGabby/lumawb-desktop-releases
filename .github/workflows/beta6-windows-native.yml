@@ -1,0 +1,84 @@
+name: Beta 6 Windows candidate validation
+
+on:
+  push:
+    branches: [work/beta6-windows-native-acceptance]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta6-windows-validation
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: ${{ github.repository == 'VGabby/lumawb-desktop-releases' && (github.event.head_commit.message == 'Run Windows Beta 6 preflight' || github.event.head_commit.message == 'Run Windows Beta 6 staging acceptance') }}
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      COLLECTOR_ORIGIN: https://lumawb-remote-log-staging.openclaude-web.workers.dev
+      TARGET_TRIPLE: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: private-source/desktop
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: VGabby/lumawb-inference
+          ref: 6d227588e09eff6c3e8401758531d2d7299c9607
+          path: private-source
+          ssh-key: ${{ secrets.LUMAWB_BETA6_TEMP_SOURCE_KEY }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: '1.88.0'
+          targets: x86_64-pc-windows-msvc
+      - name: Verify native staging build
+        env:
+          STAGING_RUN: ${{ github.event.head_commit.message == 'Run Windows Beta 6 staging acceptance' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:CARGO_TARGET_DIR = Join-Path $env:RUNNER_TEMP 'lw-native'
+          $env:LUMAWB_REMOTE_LOG_ACCEPTANCE = '1'
+          if ($env:STAGING_RUN -eq 'true') {
+            $env:LUMAWB_REMOTE_LOG_STAGING_ORIGIN = $env:COLLECTOR_ORIGIN
+          }
+          $env:TAURI_CONFIG = '{"identifier":"io.vietserve.lumawb.remote-logging-staging-test","app":{"security":{"csp":null}}}'
+          # Compiler output from the private repository stays on the runner.
+          function Invoke-QuietBuild($label, $command) {
+            try { & $command *> $null }
+            catch { throw "$label failed; rerun with private logs if needed" }
+            if ($LASTEXITCODE -ne 0) { throw "$label failed; rerun with private logs if needed" }
+          }
+          Invoke-QuietBuild 'npm ci' { npm ci }
+          Invoke-QuietBuild 'runtime preparation' { node scripts/prepare-runtime.mjs --target $env:TARGET_TRIPLE }
+          Invoke-QuietBuild 'frontend build' { npm run build }
+          Invoke-QuietBuild 'native build' { cargo build --locked --manifest-path src-tauri/Cargo.toml --bin lumawb-desktop --target $env:TARGET_TRIPLE }
+          $debug = Join-Path $env:CARGO_TARGET_DIR "$env:TARGET_TRIPLE\debug"
+          Copy-Item -Recurse src-tauri/resources/native (Join-Path $debug 'resources')
+          "LUMAWB_TEST_BINARY=$(Join-Path $debug 'lumawb-desktop.exe')" >> $env:GITHUB_ENV
+      - name: Exercise native Settings and Credential Manager with generated local data
+        if: github.event.head_commit.message == 'Run Windows Beta 6 preflight'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $openssl = Get-Command openssl.exe -ErrorAction SilentlyContinue
+          if ($openssl) { $env:LUMAWB_PREFLIGHT_OPENSSL = $openssl.Source }
+          else {
+            $env:LUMAWB_PREFLIGHT_OPENSSL = Join-Path $env:ProgramFiles 'Git\mingw64\bin\openssl.exe'
+          }
+          node scripts/remote-logging-acceptance.mjs --preflight $env:LUMAWB_TEST_BINARY (Join-Path $env:RUNNER_TEMP 'native-windows-preflight.json')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify native Settings against hosted staging
+        if: github.event.head_commit.message == 'Run Windows Beta 6 staging acceptance'
+        env:
+          LUMAWB_STAGING_ENROLLMENT_CODE: ${{ secrets.LUMAWB_STAGING_ENROLLMENT_CODE }}
+        run: |
+          node scripts/remote-logging-acceptance.mjs --staging-code $env:LUMAWB_TEST_BINARY $env:COLLECTOR_ORIGIN (Join-Path $env:RUNNER_TEMP 'native-windows-staging.json')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
