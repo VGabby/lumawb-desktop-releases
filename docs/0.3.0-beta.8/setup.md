@@ -1,6 +1,6 @@
 # Lumawb Desktop Beta 8 installation and setup
 
-[Download Desktop, the Photoshop panel, and checksums](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.8). If you already run Beta 6 or Beta 7, use **Settings → Updates** and select **Check for updates**, then **Update**. Install Beta 8 manually if you use Beta 5 or earlier. The panel reports version `0.1.5` in Adobe tools. The setup screenshots and panel previews use sample data. The pairing and rendering steps use the same controls as the earlier betas.
+[Download Desktop, the Photoshop panel, and checksums](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.8). If you already run Beta 6 or Beta 7, use **Settings → Updates** and select **Check for updates**, then **Update**. Install Beta 8 manually if you use Beta 5 or earlier. The panel reports version `0.1.5` in Adobe tools. The Support reporting screenshots are from the published Beta 8 Mac app. The pairing and rendering illustrations use sample data from earlier betas.
 
 ## Install
 
@@ -55,8 +55,14 @@ After saving and restarting the API, copy the applied broker address and a fresh
 
 ## Share diagnostics with support
 
-1. Open **Settings → Support reporting**. **Share diagnostics** starts off. You can use the API and local Activity with sharing off.
+1. Open **Settings** and look for **Support reporting** in the right column. It shows **Off** before enrollment. You can use the API and local Activity with sharing off.
+
+   ![Lumawb Desktop Beta 8 Settings with Support reporting set to Off and the Enter support code button in the right column](screenshots/01-support-reporting-before-enrollment.webp)
+
 2. Choose **Enter support code**, paste the one-time code from support, then select **Connect and share diagnostics**. Ask support for a fresh code if yours has expired or already been used.
+
+   <img src="screenshots/02-support-enrollment-code.webp" alt="Expanded Support reporting form with an empty Support code field and the Connect and share diagnostics button" width="340">
+
 3. Open **Details** and choose **Copy reference** to share your support reference. This section also shows pending uploads and the last successful upload.
 
 Uploads contain structured API and worker outcomes, timings and opaque correlation IDs. Photos, file paths, addresses, credentials and free-text errors are excluded. Pending uploads retry after a restart. Turn **Share diagnostics** off to clear pending uploads while keeping the enrollment and local Activity.
@@ -64,7 +70,10 @@ Uploads contain structured API and worker outcomes, timings and opaque correlati
 ## Monitor API health
 
 1. In **Settings → Support reporting**, enroll with the one-time code from support if needed. An existing enrollment carries over from Beta 6 or Beta 7.
-2. Turn on **Monitor API health**. It starts off for new installations. Existing preferences carry over. Lumawb reports API health about once a minute while the app is open. A running API can still be waiting to load its model.
+2. Expand **Support reporting** if it is collapsed. When it shows **Connected**, check **Monitor API health** below **Share diagnostics**. It starts off for new installations. Existing preferences carry over. Lumawb reports API health about once a minute while the app is open. A running API can still be waiting to load its model.
+
+   <img src="screenshots/03-support-reporting-connected.webp" alt="Connected Support reporting with Share diagnostics checked and the separate Monitor API health checkbox directly below it, ready to turn on" width="340">
+
 3. Check **Last check-in** for the collector acknowledgement. Turn monitoring off ahead of planned shutdowns and wait for confirmation.
 
 Support can receive **Lumawb API down** after three failed probes while the app is still checking in, or **Client stopped reporting** after about four minutes without a heartbeat. Shutdown, sleep, a crash or a network interruption can cause the latter. **Photoshop render timed out** requires both heartbeat and diagnostic sharing to be on. Heartbeats contain the API health outcome, with photos, local URLs, paths and raw errors kept on the machine.
