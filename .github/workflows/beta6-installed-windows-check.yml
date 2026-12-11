@@ -29,14 +29,14 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $buildPath = 'repos/VGabby/lumawb-desktop-releases/actions/runs/48697999639'
+          $buildPath = 'repos/VGabby/lumawb-desktop-releases/actions/runs/48700447494'
           $build = gh api $buildPath | ConvertFrom-Json
-          if ($build.head_sha -ne '8407611de156f9f8ac796c5c08cf264a91611093') { throw 'The public build commit does not match' }
+          if ($build.head_sha -ne '356b5f11f556603d74769dabfc78d90a263dea77') { throw 'The public build commit does not match' }
           $jobs = gh api "$buildPath/jobs" | ConvertFrom-Json
           $packaging = $jobs.jobs[0].steps | Where-Object name -eq 'Build and verify the release installer'
           if ($packaging.conclusion -ne 'success') { throw 'The pinned installer build has not succeeded' }
           $artifact = Join-Path $env:RUNNER_TEMP 'lw-beta6-distribution'
-          gh run download 48697999639 --repo VGabby/lumawb-desktop-releases --name lumawb-beta6-final-windows --dir $artifact
+          gh run download 48700447494 --repo VGabby/lumawb-desktop-releases --name lumawb-beta6-final-windows --dir $artifact
           $installer = Join-Path $artifact 'Lumawb-Desktop-win32-x64-setup.exe'
           $checksum = Get-Content -Raw -LiteralPath (Join-Path $artifact 'SHA256SUMS.txt')
           if ($checksum -notmatch '^([a-f0-9]{64})  Lumawb-Desktop-win32-x64-setup\.exe\s*$') { throw 'Unexpected installer manifest' }

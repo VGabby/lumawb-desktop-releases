@@ -12,6 +12,10 @@ delete process.env.LUMAWB_BETA6_PACKAGE_TEST_CODE;
 assert(installedBinary && output && /^[a-f0-9]{64}$/.test(installerSha256), 'Pass installed application and verified installer metadata');
 assert.equal(new URL(origin).origin, 'https://lumawb-remote-log-staging.openclaude-web.workers.dev');
 if (enrollmentCode) assert(/^[A-Za-z0-9_-]{43}$/.test(enrollmentCode), 'Expected a fresh test enrollment code');
+const betaFeed = 'https://vgabby.github.io/lumawb-desktop-releases/beta/latest.json';
+const packaged = await readFile(installedBinary);
+assert(packaged.includes(betaFeed), 'Installed Beta 6 must contain the beta feed address');
+assert(packaged.includes(origin), 'Installed Beta 6 must contain the approved collector origin');
 const syntheticImage = await readFile(new URL('./beta6-fixtures/synthetic.jpg', import.meta.url));
 const children = new Set();
 let socket;
@@ -148,7 +152,7 @@ try {
   assert.match(initial.version, /0\.3\.0-beta\.6/);
   assert(initial.status.configured && !initial.checked && !initial.reference && initial.needsCode);
   assert.equal(initial.status.pendingCount, 0);
-  const proof = { installer_sha256: installerSha256, version: initial.version, clean_launch: true, default_sharing_off: true, collector_configured: true };
+  const proof = { installer_sha256: installerSha256, version: initial.version, clean_launch: true, default_sharing_off: true, collector_configured: true, beta_feed: betaFeed };
   if (enrollmentCode) {
     apiPort = await unusedPort();
     stage = 'saving loopback test settings';
