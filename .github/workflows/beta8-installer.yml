@@ -1,0 +1,57 @@
+name: Beta 8 Windows distributable
+
+on:
+  push:
+    branches: [work/beta8-installer]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lumawb-beta8-final-installer
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'VGabby/lumawb-desktop-releases' && github.event.head_commit.message == 'Build the final Windows Beta 8 installer'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      LUMAWB_SOURCE_COMMIT: b6191a6d6ea38054546c24d2cba2bcdf319104bf
+      LUMAWB_BETA_BUILD: 'true'
+      LUMAWB_RUN_TESTS: 'false'
+      LUMAWB_REMOTE_LOG_ORIGIN: https://lumawb-remote-log-staging.openclaude-web.workers.dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: VGabby/lumawb-inference
+          ref: b6191a6d6ea38054546c24d2cba2bcdf319104bf
+          path: private-source
+          ssh-key: ${{ secrets.LUMAWB_BETA8_RELEASE_SOURCE_KEY }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: '1.88.0'
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: private-source/desktop/src-tauri -> ../../../../../_temp/lt
+          shared-key: win32-x64
+          cache-on-failure: false
+      - name: Build and verify the release installer
+        shell: pwsh
+        run: node scripts/build-release.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lumawb-beta8-final-windows
+          path: installer-artifacts/
+          if-no-files-found: ignore
+          retention-days: 1
