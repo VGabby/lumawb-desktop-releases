@@ -4,8 +4,8 @@
   "pub_date": "2026-12-11T07:46:50Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTDBjYkVRb3RtejdwRkUxd2tXTzVHVzN1MzR5dTBsWTFEM3YydFYxWk1xdlVJK3BDLzBmZDlqcUtxU0pYN003TUNaVTNGR0hQNVduOFJwWU90YzRnK1hkdTZyaktib3dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTc0MzI0CWZpbGU6THVtYXdiLURlc2t0b3AtMC4zLjAtYmV0YS43LWRhcndpbi1hcm02NC5hcHAudGFyLmd6CXZlcnNpb246MC4zLjAtYmV0YS43CllFQTZJTGVKREVOZFRtVHI3ZGVBWXoyeitmaEQrTWZWUVZMRWdQcTduZlZ4Vi9xNiswWEpTaE4rYUtFSE1KK2htbXg4SlNYbUFpdFhlTjBacHRub0JRPT0K",
-      "url": "https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.7/Lumawb-Desktop-0.3.0-beta.7-darwin-arm64.app.tar.gz"
+      "url": "https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.7/Lumawb-Desktop-0.3.0-beta.7-darwin-arm64-updater.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTDBjYkVRb3Rteit6QzhrRUtlazh6K1IxRmZyVE5mOGpvcUFzVFpuSFNRUlF1S0R3ekdwZFZaVERaeDhjdklGaTIzYzJFTFZLK3B0bmVDMkZ6SlZFeUNNS0IydSt1MkFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTc3ODg1CWZpbGU6THVtYXdiLURlc2t0b3AtMC4zLjAtYmV0YS43LWRhcndpbi1hcm02NC11cGRhdGVyLmFwcC50YXIuZ3oJdmVyc2lvbjowLjMuMC1iZXRhLjcKY3h0Szh1b0hsU3UxL1JVV1dneWVraWlNK0dZN1VWQUk3dGJHT1JuSm8xZHBaT3VOb0pIOXJLaDdnUXhFWGtQNkxRbnpySXhUV1lSb0lFWno2OEpMQkE9PQo="
     },
     "windows-x86_64": {
       "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTDBjYkVRb3RtejVQRDRhSHVNMU93dmdTaXJGbWNIUkw1SjA0aENjL240NnBYU1F2dG5TOHVoT0pQcjgzdC9hbjJFS0wzQTM2S08vak1leVVlaWxCb2Y4U2ExRzdUandNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTc0ODU2CWZpbGU6THVtYXdiLURlc2t0b3AtMC4zLjAtYmV0YS43LXdpbjMyLXg2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMuMC1iZXRhLjcKZnBnRHFIMHl1bkhJUngyRnRGVmVYZmlyRzBjWktKWWdoaGdtSVZyeGVmM1g4dDhqNWQyRjFtcVNXblM1NzBSaDZ2T3pjL1BsT1p5WEd6aCtocnV2QWc9PQo=",
