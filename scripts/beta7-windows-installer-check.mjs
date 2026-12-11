@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 
 const [installedBinary, origin, output, installerSha256] = process.argv.slice(2);
+const enrollmentCode = process.env.LUMAWB_BETA7_PACKAGE_TEST_CODE;
+delete process.env.LUMAWB_BETA7_PACKAGE_TEST_CODE;
+if (enrollmentCode) assert(/^[A-Za-z0-9_-]{43}$/.test(enrollmentCode), 'Expected a fresh test code');
 assert(installedBinary && output && /^[a-f0-9]{64}$/.test(installerSha256), 'Pass installed application and verified installer metadata');
 assert.equal(new URL(origin).origin, 'https://lumawb-remote-log-staging.openclaude-web.workers.dev');
 const betaFeed = 'https://vgabby.github.io/lumawb-desktop-releases/beta/latest.json';
@@ -103,6 +107,148 @@ const screen = () => evaluate(async () => {
     status: status.remoteLogging,
   };
 });
+const openSettings = () => evaluate(() => document.querySelector('[data-view="settings"]').click());
+const nativeStatus = () => evaluate(() => window.__TAURI_INTERNALS__.invoke('get_status'));
+const controlApi = async command => {
+  await evaluate(command => {
+    document.querySelector('[data-view="overview"]').click();
+    document.getElementById(command).click();
+  }, command);
+  const expected = command === 'start-api' ? 'running' : 'stopped';
+  await waitFor(async () => (await nativeStatus()).state === expected);
+};
+async function requestAt(port, route) {
+  const syntheticImage = await readFile(new URL('./beta7-fixtures/synthetic.jpg', import.meta.url));
+  const data = new FormData();
+  data.set('file', new Blob([syntheticImage], { type: 'image/jpeg' }), 'synthetic.jpg');
+  return fetch(`http://127.0.0.1:${port}${route}`, {
+    method: 'POST', body: data, signal: AbortSignal.timeout(75_000),
+  });
+}
+
+async function deliberateTimeout(port, token) {
+  const worker = new WebSocket(`ws://127.0.0.1:${port}/worker/v1/connect`);
+  let welcome;
+  let attempt;
+  const send = message => worker.send(JSON.stringify(message));
+  worker.addEventListener('message', event => {
+    const message = JSON.parse(event.data);
+    if (message.type === 'ping') send({ type: 'pong' });
+    if (message.type === 'welcome') welcome = message;
+    if (message.type === 'start') attempt = message.attemptId;
+  });
+  try {
+    await once(worker, 'open');
+    send({ type: 'hello', workerToken: token });
+    await waitFor(() => welcome);
+    send({ type: 'ready' });
+    await waitFor(async () => (await nativeStatus()).photoshopPool.ready === 1);
+    const rendering = requestAt(port, '/process');
+    // Observe a rejection even if the fixture never receives an assignment.
+    rendering.catch(() => {});
+    const assignment = await waitFor(() => attempt);
+    const input = await fetch(`http://127.0.0.1:${port}/worker/v1/attempts/${assignment}/input`, {
+      headers: { authorization: `Bearer ${token}`, 'x-worker-session': welcome.sessionId },
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(input.status, 200);
+    await input.arrayBuffer();
+    // Keep replying to the broker's pings. Deliberately omit the result upload.
+    const result = await rendering;
+    assert.equal(result.status, 504);
+    assert.equal((await result.json()).code, 'pool_timeout');
+    return result.status;
+  } finally { worker.close(); }
+}
+
+async function exerciseHeartbeat(first, proof) {
+  const port = await unusedPort();
+  const token = randomBytes(32).toString('hex');
+  stage = 'configuring the exact installed package for a loopback-only worker test';
+  await evaluate(async ({port, token}) => {
+    const invoke = (name, args) => window.__TAURI_INTERNALS__.invoke(name, args);
+    const settings = await invoke('get_settings');
+    settings.listenScope = 'local';
+    settings.port = port;
+    settings.photoshopPool.process = true;
+    settings.photoshopPool.workerAccess = 'local';
+    settings.photoshopPool.workerV1Ids = ['fixture'];
+    settings.photoshopPool.workers = { fixture: token };
+    await invoke('save_settings', { settings });
+  }, {port, token});
+  // Restart once to load the test port and loopback pool into the frontend.
+  await closeApp(first);
+  const active = await openInstalledApp();
+  await waitFor(async () => {
+    try { return (await screen()).status.ready; } catch { return false; }
+  });
+  await openSettings();
+  stage = 'enrolling the installed app through Settings';
+  await evaluate(code => {
+    const input = document.getElementById('remote-logging-code');
+    input.value = code;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('remote-logging-enrollment').requestSubmit();
+  }, enrollmentCode);
+  const enrolled = await waitFor(async () => {
+    const s = await screen(); return s.checked && s.reference && s;
+  });
+  proof.installation_id = enrolled.reference;
+  await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
+  stage = 'warming the API and enabling heartbeat';
+  await controlApi('start-api');
+  const warm = await requestAt(port, '/predict');
+  assert.equal(warm.status, 200);
+  await warm.arrayBuffer();
+  await openSettings();
+  await evaluate(() => document.getElementById('heartbeat-enabled').click());
+  const firstHeartbeat = await waitFor(async () => (await screen()).status.lastHeartbeat, 45_000);
+  proof.first_heartbeat = firstHeartbeat;
+  stage = 'keeping the desktop open for three stopped-API heartbeats';
+  await controlApi('stop-api');
+  let last = firstHeartbeat;
+  proof.stopped_heartbeats = [];
+  for (let i = 0; i < 3; i++) {
+    const value = await waitFor(async () => {
+      const state = (await screen()).status;
+      return state.lastHeartbeat > last && state.lastHeartbeat;
+    }, 80_000);
+    proof.stopped_heartbeats.push(value);
+    last = value;
+  }
+  stage = 'restarting the API and recovering heartbeat health';
+  await controlApi('start-api');
+  proof.api_recovery_heartbeat = await waitFor(async () => {
+    const state = (await screen()).status;
+    return state.lastHeartbeat > last && state.lastHeartbeat;
+  }, 80_000);
+  const warmed = await requestAt(port, '/predict');
+  assert.equal(warmed.status, 200);
+  await warmed.arrayBuffer();
+  const previousUpload = (await screen()).status.lastSuccessfulUpload;
+  stage = 'forcing a worker timeout through the installed app';
+  proof.worker_timeout_status = await deliberateTimeout(port, token);
+  proof.timeout_upload_ack = await waitFor(async () => {
+    const state = (await screen()).status;
+    return state.pendingCount === 0 && state.lastSuccessfulUpload > previousUpload && state.lastSuccessfulUpload;
+  }, 60_000);
+  proof.final_heartbeat_before_quit = (await screen()).status.lastHeartbeat;
+  await closeApp(active);
+  proof.quit_at = new Date().toISOString();
+  await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
+  stage = 'keeping Desktop closed for the collector missing-client deadline';
+  await pause(305_000);
+  stage = 'verifying enrollment and heartbeat after full Desktop restart';
+  const resumed = await openInstalledApp();
+  await openSettings();
+  const ready = await waitFor(async () => {
+    const s = await screen(); return s.reference === proof.installation_id && s.status.heartbeatEnabled && s.status.lastHeartbeat && s;
+  }, 55_000);
+  proof.restarted_heartbeat = ready.status.lastHeartbeat;
+  // Leave monitoring present only until the operator verifies D1 and revokes this installation.
+  await closeApp(resumed);
+}
+
 try {
   const first = await openInstalledApp();
   await waitFor(async () => {
@@ -115,7 +261,8 @@ try {
   assert.equal(initial.status.pendingCount, 0);
   assert(initial.heartbeatOff);
   const proof = { installer_sha256: installerSha256, version: initial.version, clean_launch: true, default_sharing_off: true, default_heartbeat_off: true, collector_configured: true, beta_feed: betaFeed };
-  await closeApp(first);
+  if (enrollmentCode) await exerciseHeartbeat(first, proof);
+  else await closeApp(first);
   await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
 } catch {
   console.error(`Windows installed app verification failed during ${stage}.`);

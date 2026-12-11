@@ -10,9 +10,9 @@ permissions:
 
 jobs:
   installed:
-    if: github.repository == 'VGabby/lumawb-desktop-releases' && github.event.head_commit.message == 'Check the Windows Beta 7 clean install'
+    if: github.repository == 'VGabby/lumawb-desktop-releases' && (github.event.head_commit.message == 'Check the Windows Beta 7 clean install' || github.event.head_commit.message == 'Exercise Windows Beta 7 against the approved heartbeat collector')
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 22
     env:
       LUMAWB_REMOTE_LOG_ORIGIN: https://lumawb-remote-log-staging.openclaude-web.workers.dev
     steps:
@@ -55,9 +55,13 @@ jobs:
           Write-Output "Checked installer SHA-256 $digest, installed on $($os.Caption) build $($os.BuildNumber)."
       - name: Exercise the installed app and Remote Logging UI
         shell: pwsh
+        env:
+          LUMAWB_BETA7_PACKAGE_TEST_CODE: ${{ secrets.LUMAWB_BETA7_PACKAGE_TEST_CODE }}
+          REQUIRE_HEARTBEAT: ${{ github.event.head_commit.message == 'Exercise Windows Beta 7 against the approved heartbeat collector' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:REQUIRE_HEARTBEAT -eq 'true' -and -not $env:LUMAWB_BETA7_PACKAGE_TEST_CODE) { throw 'Missing the installer-only test code' }
           node scripts/beta7-windows-installer-check.mjs $env:BETA7_INSTALLED_APP $env:LUMAWB_REMOTE_LOG_ORIGIN (Join-Path $env:RUNNER_TEMP 'beta7-windows-package-proof.json') $env:BETA7_INSTALLER_SHA256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
