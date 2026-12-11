@@ -1,0 +1,65 @@
+name: Verify the Beta 6 Windows installer
+
+on:
+  push:
+    branches: [work/beta6-final-installer]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  installed:
+    if: github.repository == 'VGabby/lumawb-desktop-releases' && (github.event.head_commit.message == 'Check the Windows Beta 6 clean install' || github.event.head_commit.message == 'Verify Beta 6 enrollment from the Windows installer')
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      LUMAWB_REMOTE_LOG_ORIGIN: https://lumawb-remote-log-staging.openclaude-web.workers.dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install the exact Beta 6 distribution artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $artifact = Join-Path $env:RUNNER_TEMP 'lw-beta6-distribution'
+          gh run download 48697999639 --repo VGabby/lumawb-desktop-releases --name lumawb-beta6-final-windows --dir $artifact
+          $installer = Join-Path $artifact 'Lumawb-Desktop-win32-x64-setup.exe'
+          $checksum = Get-Content -Raw -LiteralPath (Join-Path $artifact 'SHA256SUMS.txt')
+          if ($checksum -notmatch '^([a-f0-9]{64})  Lumawb-Desktop-win32-x64-setup\.exe\s*$') { throw 'Unexpected installer manifest' }
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
+          if ($digest -ne $Matches[1]) { throw 'Installer hash mismatch' }
+          if (Test-Path (Join-Path $env:APPDATA 'io.vietserve.lumawb.desktop')) { throw 'Expected a clean Lumawb profile' }
+          $intendedDirectory = Join-Path $env:RUNNER_TEMP 'lw-beta6-installed'
+          $install = Start-Process -FilePath $installer -ArgumentList "/S /D=$intendedDirectory" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'The Beta 6 installer failed' }
+          $binary = Join-Path $intendedDirectory 'lumawb-desktop.exe'
+          if (-not (Test-Path -LiteralPath $binary)) { $binary = Join-Path $env:LOCALAPPDATA 'Lumawb Desktop\lumawb-desktop.exe' }
+          if (-not (Test-Path -LiteralPath $binary)) { throw 'NSIS did not install the application binary' }
+          "BETA6_INSTALLED_APP=$binary" >> $env:GITHUB_ENV
+          "BETA6_INSTALLER_SHA256=$digest" >> $env:GITHUB_ENV
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          Write-Output "Checked installer SHA-256 $digest, installed on $($os.Caption) build $($os.BuildNumber)."
+      - name: Exercise the installed app and Remote Logging UI
+        shell: pwsh
+        env:
+          LUMAWB_BETA6_PACKAGE_TEST_CODE: ${{ secrets.LUMAWB_BETA6_PACKAGE_TEST_CODE }}
+          REQUIRE_ENROLLMENT: ${{ github.event.head_commit.message == 'Verify Beta 6 enrollment from the Windows installer' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:REQUIRE_ENROLLMENT -eq 'true' -and -not $env:LUMAWB_BETA6_PACKAGE_TEST_CODE) { throw 'Missing the installer-only test enrollment code' }
+          node scripts/beta6-windows-installer-check.mjs $env:BETA6_INSTALLED_APP $env:LUMAWB_REMOTE_LOG_ORIGIN (Join-Path $env:RUNNER_TEMP 'beta6-windows-package-proof.json') $env:BETA6_INSTALLER_SHA256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: beta6-windows-package-proof
+          path: ${{ runner.temp }}/beta6-windows-package-proof.json
+          if-no-files-found: error
+          retention-days: 1
