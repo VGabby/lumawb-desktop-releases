@@ -4,11 +4,11 @@
 
 ## Install
 
-Open **Assets** on the release page. Download the Desktop package for your machine and [Lumawb Render Worker 0.1.5 (.ccx)](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.5/Lumawb-Render-Worker-0.1.5.ccx).
+Open **Assets** on the release page. Download the Desktop package for your machine and [Lumawb Render Worker 0.1.5 (.ccx)](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.7/Lumawb-Render-Worker-0.1.5.ccx).
 
 - **Windows x64** — Run the Desktop setup EXE on Windows 10 version 2004 or later, or Windows 11. The beta installer is unsigned and Windows may show a publisher warning.
 - **Apple Silicon Mac** — Extract the Desktop ZIP and move **Lumawb Desktop.app** to Applications. macOS 14 or later is required. The beta uses an ad hoc signature. If macOS blocks the first launch, use Apple’s instructions for opening a trusted app. [Apple first-launch help](https://support.apple.com/en-us/102445)
-- **Photoshop 23.3 or later** — The installer targets 23.3 and later. Rendering was verified on 26.2. Installation and rendering on 23.3 are pending verification. Open the panel’s `.ccx` installer in Creative Cloud Desktop, then open **Plugins → Lumawb Render Worker** in Photoshop. If the installer fails, extract the [0.1.5 panel source ZIP](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.5/Lumawb-Render-Worker-0.1.5-source.zip) and enable Developer Mode for Photoshop and Adobe UXP Developer Tool. With Photoshop running, choose **Add Plugin** in the Developer Tool, select `Lumawb-Render-Worker/plugin/manifest.json`, and click **Load**. [Adobe installation guide](https://developer.adobe.com/uxp/guides/how-to/distribution/install/)
+- **Photoshop 23.3 or later** — The installer targets 23.3 and later. Rendering was verified on 26.2. Installation and rendering on 23.3 are pending verification. Open the panel’s `.ccx` installer in Creative Cloud Desktop, then open **Plugins → Lumawb Render Worker** in Photoshop. If the installer fails, extract the [0.1.5 panel source ZIP](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.7/Lumawb-Render-Worker-0.1.5-source.zip) and enable Developer Mode for Photoshop and Adobe UXP Developer Tool. With Photoshop running, choose **Add Plugin** in the Developer Tool, select `Lumawb-Render-Worker/plugin/manifest.json`, and click **Load**. [Adobe installation guide](https://developer.adobe.com/uxp/guides/how-to/distribution/install/)
 
 ## Pair and render on the same machine
 
