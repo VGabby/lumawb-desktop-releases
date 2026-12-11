@@ -17,7 +17,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     env:
-      LUMAWB_SOURCE_COMMIT: 6d227588e09eff6c3e8401758531d2d7299c9607
+      LUMAWB_SOURCE_COMMIT: 0209acd1325223c986ccffc6eab686801443b8f2
       LUMAWB_BETA_BUILD: 'true'
       LUMAWB_RUN_TESTS: 'false'
       LUMAWB_REMOTE_LOG_ORIGIN: https://lumawb-remote-log-staging.openclaude-web.workers.dev
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: VGabby/lumawb-inference
-          ref: 6d227588e09eff6c3e8401758531d2d7299c9607
+          ref: 0209acd1325223c986ccffc6eab686801443b8f2
           path: private-source
           ssh-key: ${{ secrets.LUMAWB_BETA6_RELEASE_SOURCE_KEY }}
           persist-credentials: false
