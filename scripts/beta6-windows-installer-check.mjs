@@ -110,10 +110,9 @@ const screen = () => evaluate(async () => {
 const openSettings = () => evaluate(() => document.querySelector('[data-view="settings"]').click());
 let apiPort;
 async function startApi() {
-  await evaluate(() => {
-    document.querySelector('[data-view="overview"]').click();
-    document.getElementById('start-api').click();
-  });
+  await evaluate(() => document.querySelector('[data-view="overview"]').click());
+  await waitFor(() => evaluate(() => !document.getElementById('start-api').disabled));
+  await evaluate(() => document.getElementById('start-api').click());
   await waitFor(async () => {
     try {
       const response = await fetch(`http://127.0.0.1:${apiPort}/status`, { signal: AbortSignal.timeout(1000) });
@@ -128,7 +127,10 @@ async function apiRequest(route) {
   const data = new FormData();
   data.set('file', new Blob([syntheticImage], { type: 'image/jpeg' }), 'synthetic.jpg');
   const response = await fetch(`http://127.0.0.1:${apiPort}${route}`, { method: 'POST', body: data, signal: AbortSignal.timeout(90000) });
-  assert.equal(response.status, 200);
+  if (response.status !== 200) {
+    console.error(`Local ${route} returned HTTP ${response.status}.`);
+    throw new Error('Unexpected local API status');
+  }
   return { route, http_status: response.status, requested_at: requestedAt };
 }
 
@@ -167,9 +169,13 @@ try {
       setField('missing-renderer-mode', 'settings');
       document.getElementById('save-settings').click();
     }, apiPort);
-    await waitFor(() => evaluate(() => document.getElementById('save-settings').disabled));
+    await waitFor(() => evaluate(async port => {
+      const saved = await window.__TAURI_INTERNALS__.invoke('get_settings');
+      return saved.port === port && saved.missingRendererMode === 'settings';
+    }, apiPort));
     stage = 'starting the loopback API before enrollment';
     await startApi();
+    stage = 'processing a prediction before enrollment';
     await apiRequest('/predict');
     assert.equal((await screen()).status.pendingCount, 0);
     await openSettings();
