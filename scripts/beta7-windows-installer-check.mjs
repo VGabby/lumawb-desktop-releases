@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as pause } from 'node:timers/promises';
 
 const [installedBinary, origin, output, installerSha256] = process.argv.slice(2);
@@ -240,12 +242,23 @@ async function exerciseHeartbeat(first, proof) {
   await pause(305_000);
   stage = 'verifying enrollment and heartbeat after full Desktop restart';
   const resumed = await openInstalledApp();
+  await waitFor(async () => {
+    try { return (await screen()).status.ready; } catch { return false; }
+  });
   await openSettings();
   const ready = await waitFor(async () => {
     const s = await screen(); return s.reference === proof.installation_id && s.status.heartbeatEnabled && s.status.lastHeartbeat && s;
   }, 55_000);
   proof.restarted_heartbeat = ready.status.lastHeartbeat;
-  // Leave monitoring present only until the operator verifies D1 and revokes this installation.
+  stage = 'disarming monitoring before the test process exits';
+  await evaluate(() => document.getElementById('heartbeat-enabled').click());
+  const queue = join(process.env.APPDATA, 'io.vietserve.lumawb.desktop', 'remote-logging.sqlite3');
+  await waitFor(() => {
+    const db = new DatabaseSync(queue, { readOnly: true });
+    try { return db.prepare('SELECT mode FROM heartbeat_preference WHERE id=1').get().mode === 0; }
+    finally { db.close(); }
+  }, 90_000);
+  proof.remote_disarm_acknowledged = true;
   await closeApp(resumed);
 }
 
