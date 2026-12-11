@@ -1,0 +1,68 @@
+name: Verify the Beta 7 Windows installer
+
+on:
+  push:
+    branches: [work/beta7-installer]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  installed:
+    if: github.repository == 'VGabby/lumawb-desktop-releases' && github.event.head_commit.message == 'Check the Windows Beta 7 clean install'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      LUMAWB_REMOTE_LOG_ORIGIN: https://lumawb-remote-log-staging.openclaude-web.workers.dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install the exact Beta 7 distribution artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $buildPath = 'repos/VGabby/lumawb-desktop-releases/actions/runs/48736725904'
+          $build = gh api $buildPath | ConvertFrom-Json
+          if ($build.head_sha -ne 'e036e8670954a04bf0cc16159ae90ef39150d25f') { throw 'The public build commit does not match' }
+          $jobs = gh api "$buildPath/jobs" | ConvertFrom-Json
+          $packaging = $jobs.jobs[0].steps | Where-Object name -eq 'Build and verify the release installer'
+          if ($packaging.conclusion -ne 'success') { throw 'The pinned installer build has not succeeded' }
+          $artifact = Join-Path $env:RUNNER_TEMP 'lw-beta7-distribution'
+          gh run download 48736725904 --repo VGabby/lumawb-desktop-releases --name lumawb-beta7-final-windows --dir $artifact
+          $installer = Join-Path $artifact 'Lumawb-Desktop-win32-x64-setup.exe'
+          $checksum = Get-Content -Raw -LiteralPath (Join-Path $artifact 'SHA256SUMS.txt')
+          if ($checksum -notmatch '^([a-f0-9]{64})  Lumawb-Desktop-win32-x64-setup\.exe\s*$') { throw 'Unexpected installer manifest' }
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
+          if ($digest -ne $Matches[1]) { throw 'Installer hash mismatch' }
+          if (Test-Path (Join-Path $env:APPDATA 'io.vietserve.lumawb.desktop')) { throw 'Expected a clean Lumawb profile' }
+          $intendedDirectory = Join-Path $env:RUNNER_TEMP 'lw-beta7-installed'
+          $install = Start-Process -FilePath $installer -ArgumentList "/S /D=$intendedDirectory" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'The Beta 7 installer failed' }
+          $binary = Join-Path $intendedDirectory 'lumawb-desktop.exe'
+          if (-not (Test-Path -LiteralPath $binary)) { $binary = Join-Path $env:LOCALAPPDATA 'Lumawb Desktop\lumawb-desktop.exe' }
+          if (-not (Test-Path -LiteralPath $binary)) { throw 'NSIS did not install the application binary' }
+          "BETA7_INSTALLED_APP=$binary" >> $env:GITHUB_ENV
+          "BETA7_INSTALLER_SHA256=$digest" >> $env:GITHUB_ENV
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          Write-Output "Checked installer SHA-256 $digest, installed on $($os.Caption) build $($os.BuildNumber)."
+      - name: Exercise the installed app and Remote Logging UI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/beta7-windows-installer-check.mjs $env:BETA7_INSTALLED_APP $env:LUMAWB_REMOTE_LOG_ORIGIN (Join-Path $env:RUNNER_TEMP 'beta7-windows-package-proof.json') $env:BETA7_INSTALLER_SHA256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: beta7-windows-package-proof
+          path: ${{ runner.temp }}/beta7-windows-package-proof.json
+          if-no-files-found: error
+          retention-days: 1
