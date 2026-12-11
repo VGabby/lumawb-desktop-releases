@@ -131,6 +131,7 @@ async function apiRequest(route) {
     console.error(`Local ${route} returned HTTP ${response.status}.`);
     throw new Error('Unexpected local API status');
   }
+  await response.arrayBuffer();
   return { route, http_status: response.status, requested_at: requestedAt };
 }
 
@@ -191,6 +192,7 @@ try {
       return value.checked && value.reference && value.reference === value.status.installationId && !value.needsCode && value;
     });
     proof.installation_id = enrolled.reference;
+    await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
     stage = 'uploading a prediction from the installed application';
     const firstEvent = await verifyUpload('/predict', null);
     await closeApp(first);
@@ -204,8 +206,14 @@ try {
     proof.restart_reused_enrollment = true;
     stage = 'starting API after restart';
     await startApi();
+    stage = 'awaiting the acknowledged API start record before the second request';
+    const startupAck = await waitFor(async () => {
+      const state = (await screen()).status;
+      return state.pendingCount === 0 && state.lastSuccessfulUpload > reopened.status.lastSuccessfulUpload
+        && state.lastSuccessfulUpload;
+    }, 45000);
     stage = 'uploading a second request from the restarted application';
-    proof.events = [firstEvent, await verifyUpload('/process', reopened.status.lastSuccessfulUpload)];
+    proof.events = [firstEvent, await verifyUpload('/process', startupAck)];
     stage = 'checking one-time code replay';
     const replay = await fetch(`${origin}/v1/installations/enroll`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: enrollmentCode }),

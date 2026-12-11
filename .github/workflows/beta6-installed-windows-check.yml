@@ -64,6 +64,7 @@ jobs:
           if ($env:REQUIRE_ENROLLMENT -eq 'true' -and -not $env:LUMAWB_BETA6_PACKAGE_TEST_CODE) { throw 'Missing the installer-only test enrollment code' }
           node scripts/beta6-windows-installer-check.mjs $env:BETA6_INSTALLED_APP $env:LUMAWB_REMOTE_LOG_ORIGIN (Join-Path $env:RUNNER_TEMP 'beta6-windows-package-proof.json') $env:BETA6_INSTALLER_SHA256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: beta6-windows-package-proof
           path: ${{ runner.temp }}/beta6-windows-package-proof.json
