@@ -1,0 +1,60 @@
+name: Update the published Windows Beta 6 app to Beta 7
+
+on:
+  push:
+    branches: [work/beta7-installer]
+
+permissions:
+  contents: read
+
+jobs:
+  beta-upgrade:
+    if: github.repository == 'VGabby/lumawb-desktop-releases' && github.event.head_commit.message == 'Verify the live Windows Beta 6 to Beta 7 update'
+    runs-on: windows-2022
+    timeout-minutes: 9
+    env:
+      LUMAWB_REMOTE_LOG_ORIGIN: https://lumawb-remote-log-staging.openclaude-web.workers.dev
+      LUMAWB_BETA7_UPGRADE_CHECK: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install the published Beta 6
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expected = '4977998120eb446726dde0a333624d682129b86c01c37876081e358be418afbf'
+          $url = 'https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.6/Lumawb-Desktop-0.3.0-beta.6-win32-x64-setup.exe'
+          $installer = Join-Path $env:RUNNER_TEMP 'lumawb-beta6-setup.exe'
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
+          if ($digest -ne $expected) { throw 'Unexpected digest for the published Beta 6 installer' }
+          if (Test-Path (Join-Path $env:APPDATA 'io.vietserve.lumawb.desktop')) { throw 'Expected a clean Lumawb profile' }
+          $folder = Join-Path $env:RUNNER_TEMP 'lw-beta-upgrade'
+          $install = Start-Process -FilePath $installer -ArgumentList "/S /D=$folder" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'The Beta 6 installer failed' }
+          $app = Join-Path $folder 'lumawb-desktop.exe'
+          if (-not (Test-Path -LiteralPath $app)) { $app = Join-Path $env:LOCALAPPDATA 'Lumawb Desktop\lumawb-desktop.exe' }
+          if (-not (Test-Path -LiteralPath $app)) { throw 'The Beta 6 app was not installed' }
+          "BETA_APP=$app" >> $env:GITHUB_ENV
+          "BETA6_INSTALLER_SHA256=$digest" >> $env:GITHUB_ENV
+      - name: Check for updates, install and observe the app relaunch
+        shell: pwsh
+        env:
+          LUMAWB_BETA7_PACKAGE_TEST_CODE: ${{ secrets.LUMAWB_BETA7_UPGRADE_TEST_CODE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $index = Invoke-RestMethod -Uri 'https://vgabby.github.io/lumawb-desktop-releases/beta/latest.json'
+          if ($index.version -ne '0.3.0-beta.7') { throw 'The public beta channel has not reached Beta 7' }
+          node scripts/beta7-windows-installer-check.mjs $env:BETA_APP $env:LUMAWB_REMOTE_LOG_ORIGIN (Join-Path $env:RUNNER_TEMP 'beta7-windows-upgrade-proof.json') $env:BETA6_INSTALLER_SHA256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: beta7-windows-upgrade-proof
+          path: ${{ runner.temp }}/beta7-windows-upgrade-proof.json
+          if-no-files-found: error
+          retention-days: 1

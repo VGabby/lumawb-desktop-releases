@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as pause } from 'node:timers/promises';
+import { promisify } from 'node:util';
 
 const [installedBinary, origin, output, installerSha256] = process.argv.slice(2);
 const enrollmentCode = process.env.LUMAWB_BETA7_PACKAGE_TEST_CODE;
+const upgradeTest = process.env.LUMAWB_BETA7_UPGRADE_CHECK === 'true';
 delete process.env.LUMAWB_BETA7_PACKAGE_TEST_CODE;
 if (enrollmentCode) assert(/^[A-Za-z0-9_-]{43}$/.test(enrollmentCode), 'Expected a fresh test code');
 assert(installedBinary && output && /^[a-f0-9]{64}$/.test(installerSha256), 'Pass installed application and verified installer metadata');
@@ -52,6 +54,11 @@ async function openInstalledApp() {
   });
   children.add(child);
   child.once('exit', () => children.delete(child));
+  await connectApp();
+  return child;
+}
+
+async function connectApp() {
   const debuggerUrl = await waitFor(async () => {
     try {
       const tabs = await fetch(`http://127.0.0.1:${debugPort}/json/list`, { signal: AbortSignal.timeout(2000) }).then(response => response.json());
@@ -62,7 +69,6 @@ async function openInstalledApp() {
   assert(['localhost', '127.0.0.1'].includes(ws.hostname) && Number(ws.port) === debugPort && ws.protocol === 'ws:');
   socket = new WebSocket(ws.href);
   await once(socket, 'open');
-  return child;
 }
 
 let messageId = 0;
@@ -262,21 +268,113 @@ async function exerciseHeartbeat(first, proof) {
   await closeApp(resumed);
 }
 
+async function exercisePublishedUpgrade(first) {
+  assert(enrollmentCode, 'An isolated Beta 6 enrollment is required');
+  const port = await unusedPort();
+  stage = 'recording the Beta 6 settings and enrollment';
+  const readUpgradeState = () => evaluate(async () => {
+    const invoke = name => window.__TAURI_INTERNALS__.invoke(name);
+    const [status, settings] = await Promise.all([invoke('get_status'), invoke('get_settings')]);
+    return { version: document.getElementById('app-version').textContent, remote: status.remoteLogging, port: settings.port };
+  });
+  assert.match((await readUpgradeState()).version, /0\.3\.0-beta\.6/);
+  await evaluate(({code, port}) => {
+    const field = document.getElementById('port');
+    field.value = String(port);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('save-settings').click();
+    document.getElementById('remote-logging-code').value = code;
+    document.getElementById('remote-logging-enrollment').requestSubmit();
+  }, {code: enrollmentCode, port});
+  const prior = await waitFor(async () => {
+    const state = await readUpgradeState();
+    return state.remote.enabled && state.remote.installationId && state.port === port && state;
+  });
+  const proof = {
+    installer_sha256: installerSha256,
+    previous: '0.3.0-beta.6',
+    installation_id: prior.remote.installationId,
+    beta_feed: betaFeed,
+  };
+  await writeFile(output, JSON.stringify(proof, null, 2));
+  stage = 'checking the live beta feed from Settings';
+  await evaluate(() => {
+    document.querySelector('#update-section > summary').click();
+    document.getElementById('check-updates').click();
+  });
+  await waitFor(() => evaluate(() => {
+    const button = document.getElementById('install-update');
+    return /\b0\.3\.0-beta\.7\b/.test(document.getElementById('update-title').textContent) &&
+      !button.disabled && !button.classList.contains('hidden');
+  }), 45000);
+  proof.offered = '0.3.0-beta.7';
+  await writeFile(output, JSON.stringify(proof, null, 2));
+  stage = 'installing the signed update and waiting for the Beta 6 process to exit';
+  await evaluate(() => { document.getElementById('install-update').click(); });
+  await waitFor(() => !children.has(first), 150_000);
+  socket.close();
+
+  stage = 'observing an automatic restart by the installer';
+  const run = promisify(execFile);
+  const restartedPid = await waitFor(async () => {
+    const shell = '$p = Get-Process lumawb-desktop -ErrorAction SilentlyContinue | ' +
+      'Where-Object { $_.Path -eq $env:LUMAWB_TEST_APP -and $_.Id -ne $env:LUMAWB_TEST_OLD_PID }; ' +
+      'if ($p) { $p.Id | Select-Object -First 1 }';
+    const {stdout} = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', shell], {
+      env: {...process.env, LUMAWB_TEST_APP: installedBinary, LUMAWB_TEST_OLD_PID: String(first.pid)},
+      timeout: 8000,
+    });
+    return Number(stdout.trim()) || false;
+  }, 90000);
+  proof.automatic_relaunch_observed = restartedPid !== first.pid;
+  await writeFile(output, JSON.stringify(proof, null, 2));
+
+  stage = 'connecting to the updater-relaunched app';
+  try {
+    await connectApp();
+  } catch {
+    // NSIS can relaunch through Explorer without the test-only WebView2 flags.
+    // Check the app and its persisted settings in a fresh debug-enabled process.
+    process.kill(restartedPid);
+    await openInstalledApp();
+    proof.settings_checked_after_debug_relaunch = true;
+  }
+  const installed = await waitFor(async () => {
+    const state = await readUpgradeState();
+    return state.remote.ready && /0\.3\.0-beta\.7/.test(state.version) && state;
+  });
+  assert.equal(installed.port, port);
+  assert.equal(installed.remote.installationId, prior.remote.installationId);
+  assert.equal(installed.remote.enabled, true);
+  assert.equal(installed.remote.heartbeatEnabled, false);
+  proof.version_after_relaunch = '0.3.0-beta.7';
+  proof.same_installation = true;
+  proof.same_port = true;
+  proof.diagnostics_preference_preserved = true;
+  proof.heartbeat_off = true;
+  await writeFile(output, JSON.stringify(proof, null, 2));
+  socket.close();
+}
+
 try {
   const first = await openInstalledApp();
   await waitFor(async () => {
-    try { return (await screen()).status.ready; } catch { return false; }
+    try { return (await nativeStatus()).remoteLogging.ready; } catch { return false; }
   });
   await evaluate(() => document.querySelector('[data-view="settings"]').click());
-  const initial = await screen();
-  assert.match(initial.version, /0\.3\.0-beta\.7/);
-  assert(initial.status.configured && !initial.checked && !initial.reference && initial.needsCode);
-  assert.equal(initial.status.pendingCount, 0);
-  assert(initial.heartbeatOff);
-  const proof = { installer_sha256: installerSha256, version: initial.version, clean_launch: true, default_sharing_off: true, default_heartbeat_off: true, collector_configured: true, beta_feed: betaFeed };
-  if (enrollmentCode) await exerciseHeartbeat(first, proof);
-  else await closeApp(first);
-  await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
+  if (upgradeTest) {
+    await exercisePublishedUpgrade(first);
+  } else {
+    const initial = await screen();
+    assert.match(initial.version, /0\.3\.0-beta\.7/);
+    assert(initial.status.configured && !initial.checked && !initial.reference && initial.needsCode);
+    assert.equal(initial.status.pendingCount, 0);
+    assert(initial.heartbeatOff);
+    const proof = { installer_sha256: installerSha256, version: initial.version, clean_launch: true, default_sharing_off: true, default_heartbeat_off: true, collector_configured: true, beta_feed: betaFeed };
+    if (enrollmentCode) await exerciseHeartbeat(first, proof);
+    else await closeApp(first);
+    await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
+  }
 } catch {
   console.error(`Windows installed app verification failed during ${stage}.`);
   process.exitCode = 1;
