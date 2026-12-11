@@ -29,6 +29,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
+          $buildPath = 'repos/VGabby/lumawb-desktop-releases/actions/runs/48697999639'
+          for ($attempt = 0; $attempt -lt 36; $attempt++) {
+            $build = gh api $buildPath | ConvertFrom-Json
+            if ($build.status -eq 'completed') { break }
+            Start-Sleep -Seconds 5
+          }
+          if ($build.conclusion -ne 'success' -or $build.head_sha -ne '8407611de156f9f8ac796c5c08cf264a91611093') { throw 'The pinned installer build has not succeeded' }
           $artifact = Join-Path $env:RUNNER_TEMP 'lw-beta6-distribution'
           gh run download 48697999639 --repo VGabby/lumawb-desktop-releases --name lumawb-beta6-final-windows --dir $artifact
           $installer = Join-Path $artifact 'Lumawb-Desktop-win32-x64-setup.exe'
