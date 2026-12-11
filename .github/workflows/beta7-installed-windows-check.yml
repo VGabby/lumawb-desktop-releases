@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   installed:
-    if: github.repository == 'VGabby/lumawb-desktop-releases' && (github.event.head_commit.message == 'Check the Windows Beta 7 clean install' || github.event.head_commit.message == 'Exercise Windows Beta 7 against the approved heartbeat collector')
+    if: github.repository == 'VGabby/lumawb-desktop-releases' && (github.event.head_commit.message == 'Check the Windows Beta 7 clean install' || github.event.head_commit.message == 'Exercise Windows Beta 7 against the approved heartbeat collector' || github.event.head_commit.message == 'Confirm the Windows API-down and render-timeout Telegram deliveries')
     runs-on: windows-2022
     timeout-minutes: 22
     env:
@@ -57,7 +57,8 @@ jobs:
         shell: pwsh
         env:
           LUMAWB_BETA7_PACKAGE_TEST_CODE: ${{ secrets.LUMAWB_BETA7_PACKAGE_TEST_CODE }}
-          REQUIRE_HEARTBEAT: ${{ github.event.head_commit.message == 'Exercise Windows Beta 7 against the approved heartbeat collector' }}
+          REQUIRE_HEARTBEAT: ${{ github.event.head_commit.message != 'Check the Windows Beta 7 clean install' }}
+          LUMAWB_BETA7_RETRY_ALERTS: ${{ github.event.head_commit.message == 'Confirm the Windows API-down and render-timeout Telegram deliveries' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true

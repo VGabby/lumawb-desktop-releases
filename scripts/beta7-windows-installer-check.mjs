@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 const [installedBinary, origin, output, installerSha256] = process.argv.slice(2);
 const enrollmentCode = process.env.LUMAWB_BETA7_PACKAGE_TEST_CODE;
 const upgradeTest = process.env.LUMAWB_BETA7_UPGRADE_CHECK === 'true';
+const retryAlerts = process.env.LUMAWB_BETA7_RETRY_ALERTS === 'true';
 delete process.env.LUMAWB_BETA7_PACKAGE_TEST_CODE;
 if (enrollmentCode) assert(/^[A-Za-z0-9_-]{43}$/.test(enrollmentCode), 'Expected a fresh test code');
 assert(installedBinary && output && /^[a-f0-9]{64}$/.test(installerSha256), 'Pass installed application and verified installer metadata');
@@ -230,10 +231,14 @@ async function exerciseHeartbeat(first, proof) {
     const state = (await screen()).status;
     return state.lastHeartbeat > last && state.lastHeartbeat;
   }, 80_000);
+  const warmingAgainAt = new Date().toISOString();
   const warmed = await requestAt(port, '/predict');
   assert.equal(warmed.status, 200);
   await warmed.arrayBuffer();
-  const previousUpload = (await screen()).status.lastSuccessfulUpload;
+  const previousUpload = await waitFor(async () => {
+    const state = (await screen()).status;
+    return state.pendingCount === 0 && state.lastSuccessfulUpload >= warmingAgainAt && state.lastSuccessfulUpload;
+  }, 75000);
   stage = 'forcing a worker timeout through the installed app';
   proof.worker_timeout_status = await deliberateTimeout(port, token);
   proof.timeout_upload_ack = await waitFor(async () => {
@@ -241,6 +246,14 @@ async function exerciseHeartbeat(first, proof) {
     return state.pendingCount === 0 && state.lastSuccessfulUpload > previousUpload && state.lastSuccessfulUpload;
   }, 60_000);
   proof.final_heartbeat_before_quit = (await screen()).status.lastHeartbeat;
+  if (retryAlerts) {
+    await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
+    stage = 'allowing the collector to deliver both alerts before disarming';
+    await pause(125_000);
+    await disarmHeartbeat(proof);
+    await closeApp(active);
+    return;
+  }
   await closeApp(active);
   proof.quit_at = new Date().toISOString();
   await writeFile(output, `${JSON.stringify(proof, null, 2)}\n`);
@@ -256,6 +269,11 @@ async function exerciseHeartbeat(first, proof) {
     const s = await screen(); return s.reference === proof.installation_id && s.status.heartbeatEnabled && s.status.lastHeartbeat && s;
   }, 55_000);
   proof.restarted_heartbeat = ready.status.lastHeartbeat;
+  await disarmHeartbeat(proof);
+  await closeApp(resumed);
+}
+
+async function disarmHeartbeat(proof) {
   stage = 'disarming monitoring before the test process exits';
   await evaluate(() => document.getElementById('heartbeat-enabled').click());
   const queue = join(process.env.APPDATA, 'io.vietserve.lumawb.desktop', 'remote-logging.sqlite3');
@@ -265,7 +283,6 @@ async function exerciseHeartbeat(first, proof) {
     finally { db.close(); }
   }, 90_000);
   proof.remote_disarm_acknowledged = true;
-  await closeApp(resumed);
 }
 
 async function exercisePublishedUpgrade(first) {
