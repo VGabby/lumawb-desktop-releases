@@ -334,14 +334,16 @@ async function exercisePublishedUpgrade(first) {
   stage = 'observing an automatic restart by the installer';
   const run = promisify(execFile);
   const restartedPid = await waitFor(async () => {
-    const shell = '$p = Get-Process lumawb-desktop -ErrorAction SilentlyContinue | ' +
-      'Where-Object { $_.Path -eq $env:LUMAWB_TEST_APP -and $_.Id -ne $env:LUMAWB_TEST_OLD_PID }; ' +
-      'if ($p) { $p.Id | Select-Object -First 1 }';
-    const {stdout} = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', shell], {
-      env: {...process.env, LUMAWB_TEST_APP: installedBinary, LUMAWB_TEST_OLD_PID: String(first.pid)},
-      timeout: 8000,
-    });
-    return Number(stdout.trim()) || false;
+    try {
+      const {stdout} = await run('tasklist.exe', [
+        '/FI', 'IMAGENAME eq lumawb-desktop.exe', '/FO', 'CSV', '/NH',
+      ], {timeout: 8000, windowsHide: true});
+      return stdout.split(/\r?\n/)
+        .map(line => Number(/^"lumawb-desktop\.exe","(\d+)"/i.exec(line)?.[1]))
+        .find(pid => Number.isInteger(pid) && pid > 0 && pid !== first.pid);
+    } catch {
+      return false;
+    }
   }, 90000);
   proof.automatic_relaunch_observed = restartedPid !== first.pid;
   await writeFile(output, JSON.stringify(proof, null, 2));
