@@ -1,0 +1,15 @@
+{
+  "version": "0.3.0",
+  "notes": "## Settings is organized around three tasks\n\n- **API & rendering** groups client access, renderers and Photoshop workers. An API draft stays in place as you move between tabs.\n- **Notifications** gives Telegram pairing and monitoring their own controls. They apply independently of the API.\n- **General** contains appearance, window and sign-in preferences, and updates. Save app preferences while the API is running.\n\n## Upgrade from Beta 9\n\nIn Beta 9, open **Settings → Updates** and install the signed **0.3.0-beta.10** bridge. After it restarts, check again and install **0.3.0**. The bridge allows older beta installations to reach the new 0.3 updater feed. Releases on the 0.2 line continue through their existing updater.\n\nThe Photoshop Render Worker stays at 0.1.5. See the [illustrated 0.3 setup guide](https://github.com/VGabby/lumawb-desktop-releases/blob/0.3.x/docs/0.3.0/setup.md) for download and setup steps.",
+  "pub_date": "2026-12-12T11:20:43.277Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTDBjYkVRb3RtejY0cWVpOVczWDNjRGdHVFlMQlhROXZoUjdscXlSS1BNUnJuS1IxV3o2Y3MzVGM4SytRSTNudzZHNlNZa0tHeGtVc1B2akVRd1ozV09aVU56V1kzdFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDcyNjQ1CWZpbGU6THVtYXdiLURlc2t0b3AtMC4zLjAtZGFyd2luLWFybTY0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjMuMAo4aWFnRlovQTAxODkzS21jYitGMFY4bXpIbWh5dzRXQXRINWRvejdHK1FTeS84K1JPaERxSWNhUGo0OW9wa2ZOc0tNbWNabzM2WEpiMXE2UnFOdEFEZz09Cg==",
+      "url": "https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0/Lumawb-Desktop-0.3.0-darwin-arm64.app.tar.gz"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTDBjYkVRb3RtejJRbG9oYzNuRmprYUUyTDg4Z21uRW9yZkEwS0NUNHdjN3ZoUkQxUEhXN0tMcHQ0ZnJIUnZiczZOMlk2OEtCNzJPZm9HY3QvbmpzTGhDYlQxbTNtYWdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDc0MTI1CWZpbGU6THVtYXdiLURlc2t0b3AtMC4zLjAtd2luMzIteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMy4wCi9IdmFFdGxuK0wyOGZFcjhKek8zRVU3NkR1RDV1c3d1UnVNOWJUeE5wVHB4SnlCbXYwbVQrc0RRaHd5MjYzUG11c1FXNXgvY2pVWFpCUEN1bDVZRkFBPT0K",
+      "url": "https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0/Lumawb-Desktop-0.3.0-win32-x64-setup.exe"
+    }
+  }
+}
