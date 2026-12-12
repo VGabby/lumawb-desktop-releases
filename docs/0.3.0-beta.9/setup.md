@@ -1,16 +1,14 @@
 # Lumawb Desktop Beta 9 installation and setup
 
-> Beta 9 guide draft. Use [the current Beta 8 release](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.8) until Beta 9 is available in the beta updater.
-
-When Beta 9 is available, open **Settings → Updates → Check for updates**, then select **Update**. The Render Worker remains at version 0.1.5. The pairing and rendering illustrations use sample data from earlier betas.
+[Download Beta 9](https://github.com/VGabby/lumawb-desktop-releases/releases/tag/v0.3.0-beta.9). If you already run Beta 6 or later, open **Settings → Updates → Check for updates**, then select **Update**. The Render Worker remains at version 0.1.5. The pairing and rendering illustrations use sample data from earlier betas.
 
 ## Install
 
-Open **Assets** on the beta release page. Download the Desktop package for your machine and [Lumawb Render Worker 0.1.5 (.ccx)](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.8/Lumawb-Render-Worker-0.1.5.ccx).
+Open **Assets** on the beta release page. Download the Desktop package for your machine and [Lumawb Render Worker 0.1.5 (.ccx)](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.9/Lumawb-Render-Worker-0.1.5.ccx).
 
 - **Windows x64** — Run the Desktop setup EXE on Windows 10 version 2004 or later, or Windows 11. The beta installer is unsigned and Windows may show a publisher warning.
 - **Apple Silicon Mac** — Extract the Desktop ZIP and move **Lumawb Desktop.app** to Applications. macOS 14 or later is required. The beta uses an ad hoc signature. If macOS blocks the first launch, use Apple’s instructions for opening a trusted app. [Apple first-launch help](https://support.apple.com/en-us/102445)
-- **Photoshop 23.3 or later** — The installer targets 23.3 and later. Rendering was verified on 26.2. Installation and rendering on 23.3 are pending verification. Open the panel’s `.ccx` installer in Creative Cloud Desktop, then open **Plugins → Lumawb Render Worker** in Photoshop. If the installer fails, extract the [0.1.5 panel source ZIP](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.8/Lumawb-Render-Worker-0.1.5-source.zip) and enable Developer Mode for Photoshop and Adobe UXP Developer Tool. With Photoshop running, choose **Add Plugin** in the Developer Tool, select `Lumawb-Render-Worker/plugin/manifest.json`, and click **Load**. [Adobe installation guide](https://developer.adobe.com/uxp/guides/how-to/distribution/install/)
+- **Photoshop 23.3 or later** — The installer targets 23.3 and later. Rendering was verified on 26.2. Installation and rendering on 23.3 are pending verification. Open the panel’s `.ccx` installer in Creative Cloud Desktop, then open **Plugins → Lumawb Render Worker** in Photoshop. If the installer fails, extract the [0.1.5 panel source ZIP](https://github.com/VGabby/lumawb-desktop-releases/releases/download/v0.3.0-beta.9/Lumawb-Render-Worker-0.1.5-source.zip) and enable Developer Mode for Photoshop and Adobe UXP Developer Tool. With Photoshop running, choose **Add Plugin** in the Developer Tool, select `Lumawb-Render-Worker/plugin/manifest.json`, and click **Load**. [Adobe installation guide](https://developer.adobe.com/uxp/guides/how-to/distribution/install/)
 
 ## Pair and render on the same machine
 
@@ -37,8 +35,10 @@ Open **Assets** on the beta release page. Download the Desktop package for your 
 6. Send a JPEG from the Desktop machine. Use the API port shown in Overview and replace `photo.jpg` with your file path.
 
    ```sh
-   curl --fail-with-body -F "file=@photo.jpg" http://127.0.0.1:8080/process -o rendered.jpg
+   curl --fail-with-body --max-time 150 -F "file=@photo.jpg" http://127.0.0.1:8080/process -o rendered.jpg
    ```
+
+   Image upload and inference have up to 60 seconds before dispatch. The full request can take up to 110 seconds through the worker result, plus up to 30 seconds to transfer the response.
 
    On Windows PowerShell, use `curl.exe`. For a client using API access authentication, send `Authorization: Bearer <API_TOKEN>`. The worker pairing code is separate.
 
